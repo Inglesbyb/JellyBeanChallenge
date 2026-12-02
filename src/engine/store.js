@@ -1,13 +1,24 @@
-// Persistence: frozen game snapshots + run meta, saved to localStorage.
-const KEY = 'GAME_REELS_V2';
+// Persistence: frozen game snapshots, normalized RP progression, World 1 map & quests saved to localStorage.
+import {
+  GAMES,
+  GAME_BY_ID,
+  WORLD_1_NODES,
+  QUEST_POOL,
+  getWorldNodeById,
+  getStarsForScore,
+} from '../games/registry.js';
+import { COMIC_COLLECTIBLES } from './storyComic.js';
+
+const KEY = 'GAME_REELS_V3';
+const LEGACY_KEY = 'GAME_REELS_V2';
 
 export const RANKS = [
   { min: 0, title: 'Sprout Bean', icon: '🌱', next: 25000 },
-  { min: 25000, title: 'Bronze Bean', icon: '🥉', next: 100000 },
-  { min: 100000, title: 'Silver Bean', icon: '🥈', next: 250000 },
-  { min: 250000, title: 'Gold Bean', icon: '🥇', next: 600000 },
-  { min: 600000, title: 'Diamond Bean', icon: '💎', next: 1500000 },
-  { min: 1500000, title: 'Apex Legend', icon: '👑', next: null },
+  { min: 25000, title: 'Bronze Bean', icon: '🥉', next: 90000 },
+  { min: 90000, title: 'Silver Bean', icon: '🥈', next: 220000 },
+  { min: 220000, title: 'Gold Bean', icon: '🥇', next: 500000 },
+  { min: 500000, title: 'Diamond Bean', icon: '💎', next: 1000000 },
+  { min: 1000000, title: 'Apex Legend', icon: '👑', next: null },
 ];
 
 export function getRankTier(lifetimeScore = 0) {
@@ -30,92 +41,17 @@ const freshMeta = () => ({
   index: 0,
   global: 0,
   cycleBase: 0,
-  results: new Array(32).fill(null),
+  results: {}, // gameId -> 'survived' | 'eliminated'
   eliminated: {}, // gameId -> boolean
-  prestige: {}, // gameId -> completed-run rank (absent = 1). Wiped on every new run.
+  prestige: {}, // gameId -> current prestige rank (absent = 1). Wiped on every new run.
+  seenInRun: {}, // gameId -> true after first play in the current run. Wiped on every new run.
 });
 
 const defaultSettings = () => ({
   sfxVolume: 0.8,
+  musicVolume: 0.45,
   hapticsEnabled: true,
   screenShakeEnabled: true,
-});
-
-export const SKINS = [
-  { id: 'cyan', name: 'Electric Cyan', color: '#25e6ff', belly: '#1ec0db', unlockCost: 0, desc: 'High-voltage candy gloss' },
-  { id: 'classic', name: 'Classic Berry', color: '#ff3366', belly: '#ff758c', unlockCost: 0, desc: 'Original jellybean shine' },
-  { id: 'lime', name: 'Toxic Lime', color: '#39ff14', belly: '#00b33c', unlockCost: 15000, desc: 'Radioactive citrus burst' },
-  { id: 'gold', name: 'Golden Glow', color: '#ffd166', belly: '#ff9f1c', unlockCost: 50000, desc: 'Gauntlet champion luster' },
-  { id: 'obsidian', name: 'Obsidian Void', color: '#7c5cff', belly: '#4a148c', unlockCost: 100000, desc: 'Cosmic dark matter finish' },
-  { id: 'bubblegum', name: 'Bubblegum', color: '#ff70a6', belly: '#ff9770', unlockCost: 200000, desc: 'Chewy sweet perfection' },
-  { id: 'glacier', name: 'Glacier Frost', color: '#e0fbfc', belly: '#98c1d9', unlockCost: 350000, desc: 'Sub-zero cryo crystal' },
-  { id: 'magma', name: 'Inferno Magma', color: '#ff4b5c', belly: '#e63946', unlockCost: 500000, desc: 'Volcanic sugar eruption' },
-];
-
-export const HATS = [
-  { id: 'none', name: 'Pure Bean', icon: '🫘', unlockCost: 0, desc: 'Natural aerodynamic shape' },
-  { id: 'crown', name: 'King Crown', icon: '👑', unlockCost: 25000, desc: 'Royalty of the 60s realm' },
-  { id: 'tophat', name: 'Top Hat', icon: '🎩', unlockCost: 50000, desc: 'Distinguished gentleman' },
-  { id: 'astro', name: 'Astro Dome', icon: '🚀', unlockCost: 100000, desc: 'Pressurized space helmet' },
-  { id: 'ninja', name: 'Shinobi Mask', icon: '🥷', unlockCost: 150000, desc: 'Silent shadow runner' },
-  { id: 'viking', name: 'Viking Helm', icon: '🪓', unlockCost: 250000, desc: 'Horned berserker strength' },
-  { id: 'chef', name: 'Chef Toque', icon: '🍳', unlockCost: 400000, desc: 'Five-star arcade chef' },
-  { id: 'party', name: 'Party Cone', icon: '🎉', unlockCost: 600000, desc: 'Confetti jubilee celebration' },
-];
-
-export const DAILY_MEDALS = [
-  { id: 'gold', name: 'Gold Medal', icon: '🥇', minScore: 60000, desc: 'Apex Gauntlet Master' },
-  { id: 'silver', name: 'Silver Medal', icon: '🥈', minScore: 35000, desc: 'Veteran Gauntlet Runner' },
-  { id: 'bronze', name: 'Bronze Medal', icon: '🥉', minScore: 15000, desc: 'Proven Challenger' },
-];
-
-export function getDailyMedal(score = 0) {
-  for (const m of DAILY_MEDALS) {
-    if (score >= m.minScore) return m;
-  }
-  return null;
-}
-
-export function getUtcDayKey(d = new Date()) {
-  return d.toISOString().slice(0, 10);
-}
-
-export function getDailySeed(dateStr = getUtcDayKey()) {
-  let h = 2166136261 >>> 0;
-  for (let i = 0; i < dateStr.length; i++) {
-    h = Math.imul(h ^ dateStr.charCodeAt(i), 16777619);
-  }
-  return h >>> 0;
-}
-
-export function getDailyGameIndices(totalGames = 20, count = 10, dateStr = getUtcDayKey()) {
-  const seed = getDailySeed(dateStr);
-  let s = seed;
-  const rng = () => {
-    let t = (s += 0x6d2b79f5);
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-
-  const indices = Array.from({ length: totalGames }, (_, i) => i);
-  for (let i = indices.length - 1; i > 0; i--) {
-    const j = Math.floor(rng() * (i + 1));
-    [indices[i], indices[j]] = [indices[j], indices[i]];
-  }
-  return indices.slice(0, count);
-}
-
-const defaultCloset = () => ({
-  skinId: 'cyan',
-  hatId: 'none',
-});
-
-const defaultDaily = () => ({
-  lastCompletedDay: null,
-  streak: 0,
-  bestStreak: 0,
-  history: {}, // 'YYYY-MM-DD' -> { score: number, medal: string, timestamp: number }
 });
 
 const defaultProfile = () => ({
@@ -134,20 +70,135 @@ const defaultStats = () => ({
   gameHighScores: {},
 });
 
+const defaultQuests = () => ({
+  setIndex: 1,
+  multiplier: 1.0,
+  active: [
+    { id: 'survive_reels', progress: 0, claimed: false },
+    { id: 'prestige_up', progress: 0, claimed: false },
+    { id: 'score_run', progress: 0, claimed: false },
+  ],
+});
+
+const defaultWorlds = () => ({
+  selectedWorldId: 'world-1',
+  selectedNodeId: '1-1',
+  nodes: {
+    '1-1': { unlocked: true, cleared: false, stars: 0, bestScore: 0 },
+  },
+  world2Unlocked: false,
+});
+
+const defaultCollectibles = () => {
+  const unlockedComics = {};
+  const seenComics = {};
+  for (const c of COMIC_COLLECTIBLES) {
+    unlockedComics[c.id] = !!c.unlockedByDefault;
+    seenComics[c.id] = !!c.unlockedByDefault;
+  }
+  return {
+    unlockedComics,
+    seenComics,
+    unlockedAt: {},
+  };
+};
+
+function normalizeCollectiblesState(raw, worlds) {
+  const base = defaultCollectibles();
+  const col = {
+    unlockedComics: { ...base.unlockedComics, ...(raw?.unlockedComics || {}) },
+    seenComics: { ...base.seenComics, ...(raw?.seenComics || {}) },
+    unlockedAt: { ...(raw?.unlockedAt || {}) },
+  };
+  for (const c of COMIC_COLLECTIBLES) {
+    if (c.unlockedByDefault) {
+      col.unlockedComics[c.id] = true;
+      if (col.seenComics[c.id] === undefined) col.seenComics[c.id] = true;
+    }
+  }
+  if (worlds?.nodes?.['1-1']?.cleared) {
+    col.unlockedComics.pub_call_comic = true;
+  }
+  if (worlds?.nodes?.['1-2']?.cleared) {
+    col.unlockedComics.queen_40th_comic = true;
+  }
+  if (worlds?.nodes?.['1-3']?.cleared) {
+    col.unlockedComics.klarna_pizza_comic = true;
+  }
+  if (worlds?.nodes?.['1-4']?.cleared) {
+    col.unlockedComics.asbo_prep_comic = true;
+  }
+  if (worlds?.nodes?.['1-5']?.cleared) {
+    col.unlockedComics.karate_pickup_comic = true;
+  }
+  if (worlds?.nodes?.['1-6']?.cleared || worlds?.world2Unlocked) {
+    col.unlockedComics.ending_comic = true;
+  }
+  const w1Stars = WORLD_1_NODES.reduce((sum, n) => sum + Math.min(3, Math.max(0, worlds?.nodes?.[n.id]?.stars || 0)), 0);
+  if (w1Stars >= 10) {
+    col.unlockedComics.david_hasselgoth_comic = true;
+  }
+  return col;
+}
+
+function normalizeWorldsState(raw) {
+  const base = defaultWorlds();
+  const w = { ...base, ...(raw || {}) };
+  w.nodes = { ...base.nodes, ...(raw?.nodes || {}) };
+  w.nodes['1-1'] = { unlocked: true, cleared: false, stars: 0, bestScore: 0, ...(w.nodes['1-1'] || {}) };
+  w.nodes['1-1'].unlocked = true;
+  // Ensure sequential node unlock integrity
+  for (let i = 1; i < WORLD_1_NODES.length; i++) {
+    const prev = WORLD_1_NODES[i - 1];
+    const cur = WORLD_1_NODES[i];
+    const existing = w.nodes[cur.id] || { unlocked: false, cleared: false, stars: 0, bestScore: 0 };
+    if (w.nodes[prev.id]?.cleared) {
+      existing.unlocked = true;
+    }
+    w.nodes[cur.id] = existing;
+  }
+  w.world2Unlocked = Boolean(w.nodes['1-6']?.cleared);
+  if (!getWorldNodeById(w.selectedNodeId) || !w.nodes[w.selectedNodeId]?.unlocked) {
+    w.selectedNodeId = '1-1';
+  }
+  return w;
+}
+
+function normalizeQuestsState(raw) {
+  const base = defaultQuests();
+  const q = { ...base, ...(raw || {}) };
+  q.setIndex = Math.max(1, Number(q.setIndex) || 1);
+  q.multiplier = Math.min(2.0, Math.max(1.0, Number(q.multiplier) || 1.0));
+  if (!Array.isArray(q.active) || q.active.length !== 3) {
+    q.active = base.active;
+  } else {
+    q.active = q.active.map((slot, i) => {
+      const valid = QUEST_POOL.some((t) => t.id === slot?.id);
+      return valid
+        ? { id: slot.id, progress: Math.max(0, Number(slot.progress) || 0), claimed: !!slot.claimed }
+        : base.active[i];
+    });
+  }
+  return q;
+}
+
 export const store = {
   data: {
     started: false,
+    storySeen: false,
     meta: freshMeta(),
     games: {},
     likes: {},
     settings: defaultSettings(),
     profile: defaultProfile(),
     stats: defaultStats(),
-    closet: defaultCloset(),
-    daily: defaultDaily(),
+    worlds: defaultWorlds(),
+    quests: defaultQuests(),
+    collectibles: defaultCollectibles(),
   },
 
   load() {
+    if (typeof localStorage === 'undefined') return;
     try {
       const raw = localStorage.getItem(KEY);
       if (raw) {
@@ -160,33 +211,57 @@ export const store = {
         if (!meta.prestige || typeof meta.prestige !== 'object') {
           meta.prestige = {};
         }
-        if (Array.isArray(meta.results) && meta.results.length < fresh.results.length) {
-          while (meta.results.length < fresh.results.length) {
-            meta.results.push(null);
-          }
+        if (!meta.seenInRun || typeof meta.seenInRun !== 'object') {
+          meta.seenInRun = {};
         }
+        if (!meta.results || Array.isArray(meta.results) || typeof meta.results !== 'object') {
+          meta.results = {};
+        }
+
         const settings = { ...defaultSettings(), ...(p.settings || {}) };
         const profile = { ...defaultProfile(), ...(p.profile || {}) };
         const stats = { ...defaultStats(), ...(p.stats || {}) };
-        const closet = { ...defaultCloset(), ...(p.closet || {}) };
-        const daily = { ...defaultDaily(), ...(p.daily || {}) };
         if (!stats.gameHighScores || typeof stats.gameHighScores !== 'object') {
           stats.gameHighScores = {};
         }
-        if (!daily.history || typeof daily.history !== 'object') {
-          daily.history = {};
-        }
+        const worlds = normalizeWorldsState(p.worlds);
+        const quests = normalizeQuestsState(p.quests);
+        const collectibles = normalizeCollectiblesState(p.collectibles, worlds);
+
         this.data = {
           started: !!p.started,
+          storySeen: !!p.storySeen,
           meta,
           games: p.games || {},
           likes: p.likes || {},
           settings,
           profile,
           stats,
-          closet,
-          daily,
+          worlds,
+          quests,
+          collectibles,
         };
+        return;
+      }
+
+      // Migrate non-economy preferences from legacy V2 save so existing players keep their name, avatar, settings & likes
+      const legacyRaw = localStorage.getItem(LEGACY_KEY);
+      if (legacyRaw) {
+        const lp = JSON.parse(legacyRaw);
+        this.data = {
+          started: false,
+          storySeen: false,
+          meta: freshMeta(),
+          games: {},
+          likes: lp.likes || {},
+          settings: { ...defaultSettings(), ...(lp.settings || {}) },
+          profile: { ...defaultProfile(), ...(lp.profile || {}) },
+          stats: defaultStats(),
+          worlds: defaultWorlds(),
+          quests: defaultQuests(),
+          collectibles: defaultCollectibles(),
+        };
+        this.save();
       }
     } catch (e) {
       console.warn('store load failed', e);
@@ -194,6 +269,7 @@ export const store = {
   },
 
   save() {
+    if (typeof localStorage === 'undefined') return;
     try {
       localStorage.setItem(KEY, JSON.stringify(this.data));
     } catch (e) {
@@ -207,6 +283,17 @@ export const store = {
 
   hasSession() {
     return this.data.started;
+  },
+
+  hasSeenStory() {
+    return !!this.data.storySeen;
+  },
+
+  markStorySeen() {
+    if (!this.data.storySeen) {
+      this.data.storySeen = true;
+      this.save();
+    }
   },
 
   get(id) {
@@ -234,25 +321,59 @@ export const store = {
     this.save();
   },
 
-  // Prestige rank for a game in this run (1 = never completed).
-  getPrestige(id) {
-    return this.data.meta.prestige?.[id] || 1;
+  hasSeenInRun(id) {
+    return !!this.data.meta.seenInRun?.[id];
   },
 
-  // Mark a game as COMPLETED: it stays in rotation, but its frozen (maxed-out)
-  // board is discarded and it restarts at the next prestige rank. Returns the new rank.
-  promote(id) {
+  markSeenInRun(id) {
+    if (!this.data.meta.seenInRun) this.data.meta.seenInRun = {};
+    if (!this.data.meta.seenInRun[id]) {
+      this.data.meta.seenInRun[id] = true;
+      this.save();
+    }
+  },
+
+  getPrestige(id) {
+    return Math.max(1, this.data.meta.prestige?.[id] || 1);
+  },
+
+  promote(id, { clearState = false } = {}) {
     if (!this.data.meta.prestige) this.data.meta.prestige = {};
     const next = this.getPrestige(id) + 1;
     this.data.meta.prestige[id] = next;
-    delete this.data.games[id];
+    if (clearState) {
+      delete this.data.games[id];
+    }
+    if (next >= 2) this.unlockComic('lies_fish_comic');
     this.save();
     return next;
   },
 
-  // How many distinct games have been completed at least once this run.
   clearedCount() {
     return Object.values(this.data.meta.prestige || {}).filter((v) => v > 1).length;
+  },
+
+  /* ----------------------------------------------------------- Playable Roster */
+  isGameUnlocked(gameId) {
+    return Boolean(GAME_BY_ID[gameId]);
+  },
+
+  getUnlockedGameIds() {
+    return GAMES.map((g) => g.meta.id);
+  },
+
+  getTotalPlayableGameCount() {
+    return GAMES.length;
+  },
+
+  adminAddRP(delta = 10000) {
+    this.stats.lifetimeScore = Math.max(0, (this.stats.lifetimeScore || 0) + delta);
+    this.save();
+  },
+
+  adminReviveAll() {
+    this.data.meta.eliminated = {};
+    this.save();
   },
 
   get settings() {
@@ -297,28 +418,36 @@ export const store = {
     this.save();
   },
 
-  recordRoundSurvive(gameId, score) {
+  recordRoundSurvive(gameId, rawScore, netRP) {
     const stats = this.stats;
     stats.timersSurvived = (stats.timersSurvived || 0) + 1;
-    stats.lifetimeScore = (stats.lifetimeScore || 0) + Math.max(0, Math.round(score || 0));
+    stats.lifetimeScore = (stats.lifetimeScore || 0) + Math.max(0, Math.round(netRP || 0));
     if (!stats.gameHighScores) stats.gameHighScores = {};
-    stats.gameHighScores[gameId] = Math.max(stats.gameHighScores[gameId] || 0, Math.round(score || 0));
+    stats.gameHighScores[gameId] = Math.max(stats.gameHighScores[gameId] || 0, Math.round(rawScore || 0));
     this.save();
   },
 
-  recordGameScore(gameId, score) {
+  recordRoundDeath(gameId, rawScore, netRP = 0) {
+    const stats = this.stats;
+    stats.lifetimeScore = (stats.lifetimeScore || 0) + Math.max(0, Math.round(netRP || 0));
+    if (!stats.gameHighScores) stats.gameHighScores = {};
+    stats.gameHighScores[gameId] = Math.max(stats.gameHighScores[gameId] || 0, Math.round(rawScore || 0));
+    this.save();
+  },
+
+  recordGameScore(gameId, rawScore) {
     const stats = this.stats;
     if (!stats.gameHighScores) stats.gameHighScores = {};
-    stats.gameHighScores[gameId] = Math.max(stats.gameHighScores[gameId] || 0, Math.round(score || 0));
+    stats.gameHighScores[gameId] = Math.max(stats.gameHighScores[gameId] || 0, Math.round(rawScore || 0));
     this.save();
   },
 
-  recordStageVictory(gameId, score, bonus) {
+  recordStageVictory(gameId, rawScore, netRP) {
     const stats = this.stats;
     stats.stagesCleared = (stats.stagesCleared || 0) + 1;
-    stats.lifetimeScore = (stats.lifetimeScore || 0) + Math.max(0, Math.round(bonus || 0));
+    stats.lifetimeScore = (stats.lifetimeScore || 0) + Math.max(0, Math.round(netRP || 0));
     if (!stats.gameHighScores) stats.gameHighScores = {};
-    stats.gameHighScores[gameId] = Math.max(stats.gameHighScores[gameId] || 0, Math.round(score || 0));
+    stats.gameHighScores[gameId] = Math.max(stats.gameHighScores[gameId] || 0, Math.round(rawScore || 0));
     this.save();
   },
 
@@ -329,92 +458,17 @@ export const store = {
     this.save();
   },
 
-  get closet() {
-    if (!this.data.closet) this.data.closet = defaultCloset();
-    return this.data.closet;
-  },
-
-  isSkinUnlocked(skinId) {
-    const skin = SKINS.find((s) => s.id === skinId);
-    if (!skin || skin.unlockCost === 0) return true;
-    return (this.stats.lifetimeScore || 0) >= skin.unlockCost;
-  },
-
-  isHatUnlocked(hatId) {
-    const hat = HATS.find((h) => h.id === hatId);
-    if (!hat || hat.unlockCost === 0) return true;
-    return (this.stats.lifetimeScore || 0) >= hat.unlockCost;
-  },
-
-  equipSkin(skinId) {
-    if (!this.isSkinUnlocked(skinId)) return false;
-    this.closet.skinId = skinId;
-    this.save();
-    return true;
-  },
-
-  equipHat(hatId) {
-    if (!this.isHatUnlocked(hatId)) return false;
-    this.closet.hatId = hatId;
-    this.save();
-    return true;
-  },
-
-  get daily() {
-    if (!this.data.daily) this.data.daily = defaultDaily();
-    return this.data.daily;
-  },
-
-  getTodayDaily() {
-    const today = getUtcDayKey();
-    return this.daily.history?.[today] || null;
-  },
-
-  recordDailyResult(score) {
-    const today = getUtcDayKey();
-    const daily = this.daily;
-    const medalObj = getDailyMedal(score);
-
-    const existing = daily.history[today];
-    const bestScore = existing ? Math.max(existing.score, Math.round(score)) : Math.round(score);
-    const bestMedalObj = getDailyMedal(bestScore);
-
-    if (!existing) {
-      const yesterday = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
-      if (daily.lastCompletedDay === yesterday) {
-        daily.streak = (daily.streak || 0) + 1;
-      } else if (daily.lastCompletedDay !== today) {
-        daily.streak = 1;
-      }
-      daily.lastCompletedDay = today;
-      daily.bestStreak = Math.max(daily.bestStreak || 0, daily.streak);
-    }
-
-    daily.history[today] = {
-      score: bestScore,
-      medal: bestMedalObj ? bestMedalObj.id : 'none',
-      timestamp: Date.now(),
-    };
-
-    this.stats.lifetimeScore = (this.stats.lifetimeScore || 0) + Math.max(0, Math.round(score));
-    this.save();
-
-    return {
-      score: bestScore,
-      medal: bestMedalObj,
-      streak: daily.streak,
-      isNewDay: !existing,
-    };
-  },
-
   reset() {
     const likes = this.data.likes;
     const settings = this.data.settings || defaultSettings();
     const profile = this.data.profile || defaultProfile();
     const stats = this.data.stats || defaultStats();
-    const closet = this.data.closet || defaultCloset();
-    const daily = this.data.daily || defaultDaily();
-    this.data = { started: true, meta: freshMeta(), games: {}, likes, settings, profile, stats, closet, daily };
+    const progression = this.progression;
+    const worlds = this.worlds;
+    const quests = this.quests;
+    const collectibles = this.collectibles;
+    const storySeen = !!this.data.storySeen;
+    this.data = { started: true, storySeen, meta: freshMeta(), games: {}, likes, settings, profile, stats, progression, worlds, quests, collectibles };
     this.save();
   },
 
@@ -423,10 +477,305 @@ export const store = {
     const settings = this.data.settings || defaultSettings();
     const profile = this.data.profile || defaultProfile();
     const stats = this.data.stats || defaultStats();
-    const closet = this.data.closet || defaultCloset();
-    const daily = this.data.daily || defaultDaily();
-    this.data = { started: false, meta: freshMeta(), games: {}, likes, settings, profile, stats, closet, daily };
+    const progression = this.progression;
+    const worlds = this.worlds;
+    const quests = this.quests;
+    const collectibles = this.collectibles;
+    const storySeen = !!this.data.storySeen;
+    this.data = { started: false, storySeen, meta: freshMeta(), games: {}, likes, settings, profile, stats, progression, worlds, quests, collectibles };
     this.save();
+  },
+
+  /* ----------------------------------------------------------- World 1 Progression */
+  get worlds() {
+    if (!this.data.worlds) this.data.worlds = defaultWorlds();
+    return this.data.worlds;
+  },
+
+  isNodeUnlocked(nodeId) {
+    if (nodeId === '1-1') return true;
+    const w = this.worlds;
+    if (w.nodes?.[nodeId]?.unlocked) return true;
+    const idx = WORLD_1_NODES.findIndex((n) => n.id === nodeId);
+    if (idx > 0 && w.nodes?.[WORLD_1_NODES[idx - 1].id]?.cleared) return true;
+    return false;
+  },
+
+  getNodeState(nodeId) {
+    const raw = this.worlds.nodes?.[nodeId] || {};
+    return {
+      unlocked: this.isNodeUnlocked(nodeId),
+      cleared: !!raw.cleared,
+      stars: Math.min(3, Math.max(0, raw.stars || 0)),
+      bestScore: Math.max(0, raw.bestScore || 0),
+    };
+  },
+
+  selectWorldNode(nodeId) {
+    if (!this.isNodeUnlocked(nodeId)) return false;
+    this.worlds.selectedNodeId = nodeId;
+    this.save();
+    return true;
+  },
+
+  getWorld1Stars() {
+    return WORLD_1_NODES.reduce((sum, n) => sum + (this.getNodeState(n.id).stars || 0), 0);
+  },
+
+  isEndlessUnlocked() {
+    return Boolean(this.worlds?.nodes?.['1-6']?.cleared || this.worlds?.world2Unlocked);
+  },
+
+  recordWorldRunResult(nodeId, rawRunScore = 0, opts = {}) {
+    const node = getWorldNodeById(nodeId);
+    const score = Math.max(0, Math.round(rawRunScore || 0));
+    const bossVictory = Boolean(node.isBoss && opts?.bossVictory);
+    let starsEarned = 0;
+    if (node.isBoss) {
+      if (bossVictory) {
+        const hearts = Math.max(0, Number(opts?.heartsRemaining ?? 1));
+        const maxH = Math.max(1, Number(opts?.maxHearts ?? 5));
+        starsEarned = hearts >= maxH ? 3 : hearts >= 3 ? 2 : 1;
+      }
+    } else {
+      starsEarned = getStarsForScore(node, score);
+    }
+    const prev = this.getNodeState(node.id);
+    const prevCleared = !!prev.cleared;
+    const clearedNow = node.isBoss ? bossVictory : score >= node.clearScore;
+    const isFirstClear = clearedNow && !prevCleared;
+    const bonusRP = isFirstClear ? (node.firstClearBonusRP || 0) : 0;
+
+    if (!this.worlds.nodes) this.worlds.nodes = {};
+    this.worlds.nodes[node.id] = {
+      unlocked: true,
+      cleared: prevCleared || clearedNow,
+      stars: Math.max(prev.stars || 0, starsEarned),
+      bestScore: Math.max(prev.bestScore || 0, score),
+    };
+
+    const nextNode = WORLD_1_NODES[node.index + 1] || null;
+    let nextUnlockedNode = null;
+    let world2JustUnlocked = false;
+    if (clearedNow) {
+      if (nextNode) {
+        const hadNext = !!this.worlds.nodes[nextNode.id]?.unlocked;
+        const existingNext = this.worlds.nodes[nextNode.id] || { unlocked: true, cleared: false, stars: 0, bestScore: 0 };
+        this.worlds.nodes[nextNode.id] = { ...existingNext, unlocked: true };
+        if (!hadNext || isFirstClear) {
+          nextUnlockedNode = nextNode;
+          this.worlds.selectedNodeId = nextNode.id;
+        }
+      } else {
+        world2JustUnlocked = !this.worlds.world2Unlocked;
+        this.worlds.world2Unlocked = true;
+      }
+    }
+
+    let unlockedComicId = null;
+    if (clearedNow) {
+      if (node.id === '1-1' && this.unlockComic('pub_call_comic')) {
+        unlockedComicId = 'pub_call_comic';
+      } else if (node.id === '1-2' && this.unlockComic('queen_40th_comic')) {
+        unlockedComicId = 'queen_40th_comic';
+      } else if (node.id === '1-3' && this.unlockComic('klarna_pizza_comic')) {
+        unlockedComicId = 'klarna_pizza_comic';
+      } else if (node.id === '1-4' && this.unlockComic('asbo_prep_comic')) {
+        unlockedComicId = 'asbo_prep_comic';
+      } else if (node.id === '1-5' && this.unlockComic('karate_pickup_comic')) {
+        unlockedComicId = 'karate_pickup_comic';
+      } else if (node.isBoss && this.unlockComic('ending_comic')) {
+        unlockedComicId = 'ending_comic';
+      }
+    }
+    const w1Stars = this.getWorld1Stars();
+    if (w1Stars >= 10 && this.unlockComic('david_hasselgoth_comic') && !unlockedComicId) {
+      unlockedComicId = 'david_hasselgoth_comic';
+    }
+    const comicJustUnlocked = Boolean(unlockedComicId);
+
+    if (bonusRP > 0) {
+      this.stats.lifetimeScore = (this.stats.lifetimeScore || 0) + bonusRP;
+    }
+
+    // Update Star Hunter quest if active
+    this.recordQuestProgress('world1Stars', w1Stars);
+    this.save();
+
+    return {
+      node,
+      score,
+      starsEarned,
+      bestStars: this.worlds.nodes[node.id].stars,
+      clearedNow,
+      isFirstClear,
+      firstClearBonusRP: bonusRP,
+      nextNode,
+      nextUnlockedNode,
+      world2JustUnlocked,
+      comicJustUnlocked,
+      unlockedComicId,
+    };
+  },
+
+  /* ----------------------------------------------------------- Collectibles · Comics */
+  get collectibles() {
+    if (!this.data.collectibles) {
+      this.data.collectibles = normalizeCollectiblesState(null, this.worlds);
+    }
+    return this.data.collectibles;
+  },
+
+  isComicUnlocked(comicId) {
+    return Boolean(this.collectibles.unlockedComics?.[comicId]);
+  },
+
+  unlockComic(comicId) {
+    const exists = COMIC_COLLECTIBLES.some((c) => c.id === comicId);
+    if (!exists) return false;
+    const col = this.collectibles;
+    if (col.unlockedComics[comicId]) return false;
+    col.unlockedComics[comicId] = true;
+    col.seenComics[comicId] = false;
+    col.unlockedAt[comicId] = Date.now();
+    this.save();
+    return true;
+  },
+
+  getUnseenComics() {
+    const col = this.collectibles;
+    return COMIC_COLLECTIBLES.filter((c) => col.unlockedComics[c.id] && !col.seenComics[c.id]);
+  },
+
+  hasUnseenComics() {
+    return this.getUnseenComics().length > 0;
+  },
+
+  markComicSeen(comicId) {
+    const col = this.collectibles;
+    if (!comicId || !col.unlockedComics[comicId] || col.seenComics[comicId]) return false;
+    col.seenComics[comicId] = true;
+    this.save();
+    return true;
+  },
+
+  markComicsViewed() {
+    const col = this.collectibles;
+    let changed = false;
+    for (const c of COMIC_COLLECTIBLES) {
+      if (col.unlockedComics[c.id] && !col.seenComics[c.id]) {
+        col.seenComics[c.id] = true;
+        changed = true;
+      }
+    }
+    if (changed) this.save();
+    return changed;
+  },
+
+  getUnlockedComicsCount() {
+    const col = this.collectibles;
+    return COMIC_COLLECTIBLES.filter((c) => col.unlockedComics[c.id]).length;
+  },
+
+  getComicsCatalog() {
+    const col = this.collectibles;
+    return COMIC_COLLECTIBLES.map((c) => ({
+      ...c,
+      unlocked: Boolean(col.unlockedComics[c.id]),
+      isNew: Boolean(col.unlockedComics[c.id] && !col.seenComics[c.id]),
+    }));
+  },
+
+  /* ----------------------------------------------------------- Quests & Multiplier */
+  get quests() {
+    if (!this.data.quests) this.data.quests = defaultQuests();
+    return this.data.quests;
+  },
+
+  getQuestMultiplier() {
+    return Math.min(2.0, Math.max(1.0, Number(this.quests.multiplier) || 1.0));
+  },
+
+  getActiveQuests() {
+    const active = this.quests.active || [];
+    const totalStars = this.getWorld1Stars();
+    return active.map((slot, idx) => {
+      const tpl = QUEST_POOL.find((t) => t.id === slot.id) || QUEST_POOL[idx % QUEST_POOL.length];
+      const progress = tpl.metric === 'world1Stars' ? Math.max(slot.progress || 0, totalStars) : (slot.progress || 0);
+      const capped = Math.min(tpl.target, progress);
+      return {
+        slotIndex: idx,
+        ...tpl,
+        progress: capped,
+        ready: !slot.claimed && capped >= tpl.target,
+        claimed: !!slot.claimed,
+      };
+    });
+  },
+
+  getClaimableQuestCount() {
+    return this.getActiveQuests().filter((q) => q.ready).length;
+  },
+
+  recordQuestProgress(metric, value = 1) {
+    const active = this.quests.active;
+    if (!Array.isArray(active)) return false;
+    let changed = false;
+    for (let i = 0; i < active.length; i++) {
+      const slot = active[i];
+      if (!slot || slot.claimed) continue;
+      const tpl = QUEST_POOL.find((t) => t.id === slot.id);
+      if (!tpl || tpl.metric !== metric) continue;
+
+      let nextVal = slot.progress || 0;
+      if (metric === 'timersSurvived' || metric === 'stagesCleared') {
+        nextVal = Math.min(tpl.target, nextVal + Math.max(0, value));
+      } else if (metric === 'prestige2') {
+        if (value >= 2) nextVal = 1;
+      } else {
+        nextVal = Math.min(tpl.target, Math.max(nextVal, Math.round(value || 0)));
+      }
+      if (nextVal !== slot.progress) {
+        slot.progress = nextVal;
+        changed = true;
+      }
+    }
+    if (changed) this.save();
+    return changed;
+  },
+
+  claimQuest(slotIndex) {
+    const qList = this.getActiveQuests();
+    const item = qList[slotIndex];
+    if (!item || !item.ready || item.claimed) return null;
+
+    this.quests.active[slotIndex].claimed = true;
+    this.stats.lifetimeScore = (this.stats.lifetimeScore || 0) + (item.rewardRP || 0);
+
+    let setCompleted = false;
+    if (this.quests.active.every((s) => s.claimed)) {
+      setCompleted = true;
+      this.quests.setIndex = (this.quests.setIndex || 1) + 1;
+      this.quests.multiplier = Math.min(2.0, Math.round(((this.quests.multiplier || 1.0) + 0.15) * 100) / 100);
+      // Rotate next 3 quests cleanly from pool
+      const offset = ((this.quests.setIndex - 1) * 3) % QUEST_POOL.length;
+      const nextSlots = [];
+      for (let k = 0; k < 3; k++) {
+        const tpl = QUEST_POOL[(offset + k) % QUEST_POOL.length];
+        nextSlots.push({ id: tpl.id, progress: tpl.metric === 'world1Stars' ? this.getWorld1Stars() : 0, claimed: false });
+      }
+      this.quests.active = nextSlots;
+    }
+
+    const unlockedComicId = this.unlockComic('paris_holiday_comic') ? 'paris_holiday_comic' : null;
+    this.save();
+    return {
+      quest: item,
+      rewardRP: item.rewardRP,
+      setCompleted,
+      multiplier: this.getQuestMultiplier(),
+      unlockedComicId,
+    };
   },
 
   likeCount(id, base) {

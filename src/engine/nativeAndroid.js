@@ -3,6 +3,8 @@
 
 import { App } from '@capacitor/app';
 import { StatusBar, Style } from '@capacitor/status-bar';
+import { sounds } from '../audio.js';
+import { bgm } from '../bgm.js';
 
 export function setupNativeAndroidBridge(reel) {
   // 1. Hardware Back Button Navigation
@@ -10,9 +12,32 @@ export function setupNativeAndroidBridge(reel) {
     App.addListener('backButton', () => {
       handleAndroidBack(reel);
     });
+    App.addListener('appStateChange', ({ isActive }) => {
+      if (!isActive) {
+        if (reel?.mode === 'playing') reel.pause();
+        bgm.setDucked(true);
+        sounds.suspend();
+      } else {
+        sounds.resume();
+        bgm.setDucked(reel?.mode === 'paused');
+      }
+    });
   } catch (err) {
     // Non-native / Web browser fallback - App listener is a no-op
     console.log('[NativeBridge] Running in web browser context');
+  }
+
+  if (typeof document !== 'undefined') {
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) {
+        if (reel?.mode === 'playing') reel.pause();
+        bgm.setDucked(true);
+        sounds.suspend();
+      } else {
+        sounds.resume();
+        bgm.setDucked(reel?.mode === 'paused');
+      }
+    });
   }
 
   // 2. Immersive System Status Bar
@@ -35,6 +60,13 @@ export async function setupNativeStatusBar() {
 export function handleAndroidBack(reel) {
   const $ = (s) => document.querySelector(s);
 
+  // 0. Admin Playtester Modal
+  const adminModal = $('#adminModal');
+  if (adminModal && !adminModal.classList.contains('hidden')) {
+    reel.closeAdminModal();
+    return;
+  }
+
   // 1. Share Card Preview Modal
   const shareModal = $('#shareModal');
   if (shareModal && !shareModal.classList.contains('hidden')) {
@@ -42,31 +74,39 @@ export function handleAndroidBack(reel) {
     return;
   }
 
-  // 2. Captain's Closet Modal
-  const closetModal = $('#closetModal');
-  if (closetModal && !closetModal.classList.contains('hidden')) {
-    reel.closeCloset();
-    return;
-  }
-
-  // 3. Commander Dossier Profile Modal
+  // 2. Commander Dossier Profile Modal
   const profileModal = $('#profileModal');
   if (profileModal && !profileModal.classList.contains('hidden')) {
     reel.closeProfile();
     return;
   }
 
-  // 4. Daily Gauntlet Summary Modal
-  const dailySummary = $('#dailySummaryModal');
-  if (dailySummary && !dailySummary.classList.contains('hidden')) {
-    reel.closeDailySummary();
+  // 2b. Collectables · Comics Collection Modal
+  const comicsModal = $('#comicsModal');
+  if (comicsModal && !comicsModal.classList.contains('hidden')) {
+    reel.closeComicsModal();
     return;
   }
 
-  // 5. Settings / Pause Modal
+  // 3. Settings / Pause Modal
   const settingsModal = $('#settingsModal');
   if (settingsModal && !settingsModal.classList.contains('hidden')) {
     reel.closeSettings();
+    return;
+  }
+
+  // 5b. Story / How To Play Comic Modal
+  const howToModal = $('#howToModal');
+  if (howToModal && !howToModal.classList.contains('hidden')) {
+    if (typeof reel.handleHowToBack === 'function') reel.handleHowToBack();
+    else reel.closeHowTo();
+    return;
+  }
+
+  // 5c. Stage Unlocked Celebration Modal
+  const stageUnlockModal = $('#stageUnlockModal');
+  if (stageUnlockModal && !stageUnlockModal.classList.contains('hidden')) {
+    reel.closeStageUnlockModal();
     return;
   }
 

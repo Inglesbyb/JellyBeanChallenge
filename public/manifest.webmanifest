@@ -1,7 +1,7 @@
 {
   "name": "Jelly Bean: 60s Challenge",
   "short_name": "Jelly Bean",
-  "description": "20-game arcade gauntlet with Captain Bean. Survive the 60-second countdown in every game to conquer the challenge.",
+  "description": "21 arcade mini-games, 60 seconds each. Conquer World 1 and test your stamina in Endless Gauntlet.",
   "start_url": "./",
   "display": "standalone",
   "background_color": "#05050c",
@@ -9,10 +9,16 @@
   "orientation": "portrait",
   "icons": [
     {
-      "src": "icon-512.svg",
-      "sizes": "any",
-      "type": "image/svg+xml",
-      "purpose": "any maskable"
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
     }
   ]
 }

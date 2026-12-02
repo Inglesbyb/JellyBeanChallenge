@@ -10,8 +10,8 @@ This guide provides end-to-end instructions for building, signing, and publishin
 | :--- | :--- | :--- |
 | **Package Name (App ID)** | `com.jellybean.challenge` | Configured in `capacitor.config.json` & `build.gradle` |
 | **App Title** | `Jelly Bean: 60s Challenge` | 27 characters (Google Play 30-char limit compliant) |
-| **Version Code** | `1` | Incremented with each production update |
-| **Version Name** | `1.0.0` | Semantic version string |
+| **Version Code** | `2` | Incremented with each production update |
+| **Version Name** | `1.1.0` | Semantic version string |
 | **Minimum SDK** | `API 24` (Android 7.0 Nougat) | Covers >95% of active Android devices |
 | **Target SDK** | `API 36` (Android 16) | Exceeds Google Play requirement (API 34/35) |
 | **Architecture** | 64-bit & 32-bit (`arm64-v8a`, `armeabi-v7a`, `x86_64`, `x86`) | 100% compliant with Google Play 64-bit requirement |
@@ -106,11 +106,11 @@ All Google Play Store graphic assets are pre-generated and located in the projec
 | :--- | :--- | :--- | :--- | :--- |
 | **App Icon** | [`store_assets/icon_512x512.png`](file:///C:/Users/Eggwi/.gemini/antigravity-ide/scratch/game-reels/store_assets/icon_512x512.png) | $512 \times 512$ px | 32-bit PNG | Main Store Listing Icon |
 | **Feature Graphic** | [`store_assets/feature_graphic_1024x500.png`](file:///C:/Users/Eggwi/.gemini/antigravity-ide/scratch/game-reels/store_assets/feature_graphic_1024x500.png) | $1024 \times 500$ px | 24-bit PNG | Header banner on Google Play |
-| **Screenshot 1** | [`store_assets/screenshots/shot1_daily_seed.png`](file:///C:/Users/Eggwi/.gemini/antigravity-ide/scratch/game-reels/store_assets/screenshots/shot1_daily_seed.png) | $1080 \times 1920$ px | PNG | Daily Gauntlet mode & streak card |
+| **Screenshot 1** | [`store_assets/screenshots/shot1_world1_map.png`](file:///C:/Users/Eggwi/.gemini/antigravity-ide/scratch/game-reels/store_assets/screenshots/shot1_world1_map.png) | $1080 \times 1920$ px | PNG | World 1 Overworld Map & 6-stage gauntlet |
 | **Screenshot 2** | [`store_assets/screenshots/shot2_gameplay.png`](file:///C:/Users/Eggwi/.gemini/antigravity-ide/scratch/game-reels/store_assets/screenshots/shot2_gameplay.png) | $1080 \times 1920$ px | PNG | In-game micro-arcade action |
-| **Screenshot 3** | [`store_assets/screenshots/shot3_closet.png`](file:///C:/Users/Eggwi/.gemini/antigravity-ide/scratch/game-reels/store_assets/screenshots/shot3_closet.png) | $1080 \times 1920$ px | PNG | Mascot Closet skins & hats |
-| **Screenshot 4** | [`store_assets/screenshots/shot4_profile.png`](file:///C:/Users/Eggwi/.gemini/antigravity-ide/scratch/game-reels/store_assets/screenshots/shot4_profile.png) | $1080 \times 1920$ px | PNG | Commander Dossier & lifetime stats |
-| **Screenshot 5** | [`store_assets/screenshots/shot5_share_card.png`](file:///C:/Users/Eggwi/.gemini/antigravity-ide/scratch/game-reels/store_assets/screenshots/shot5_share_card.png) | $1080 \times 1920$ px | PNG | Cybernetic viral score poster |
+| **Screenshot 3** | [`store_assets/screenshots/shot3_boss_citadel.png`](file:///C:/Users/Eggwi/.gemini/antigravity-ide/scratch/game-reels/store_assets/screenshots/shot3_boss_citadel.png) | $1080 \times 1920$ px | PNG | Stage 1-6 Lord Brim's Citadel Boss |
+| **Screenshot 4** | [`store_assets/screenshots/shot4_arcade_21_games.png`](file:///C:/Users/Eggwi/.gemini/antigravity-ide/scratch/game-reels/store_assets/screenshots/shot4_arcade_21_games.png) | $1080 \times 1920$ px | PNG | 21 real 60-second mini-games |
+| **Screenshot 5** | [`store_assets/screenshots/shot5_share_card.png`](file:///C:/Users/Eggwi/.gemini/antigravity-ide/scratch/game-reels/store_assets/screenshots/shot5_share_card.png) | $1080 \times 1920$ px | PNG | Shareable run score poster |
 
 ---
 
@@ -128,16 +128,16 @@ Follow these exact steps when creating your release in the [Google Play Console]
 
 ### Step 2: Store Listing (Main store listing)
 1. **Short description** (Up to 80 chars):
-   > *Survive 20 rapid-fire micro-arcade challenges in a 60-second cyber gauntlet!*
+   > *Survive 21 rapid-fire 60-second mini-games and smash Lord Brim's Citadel!*
 2. **Full description** (Up to 4,000 chars):
-   > *Step into the cybernetic arcade with Captain Bean! Jelly Bean: 60s Challenge is a lightning-fast gauntlet testing your reflexes, precision, and focus across 20 escalating micro-arcade games in a non-stop 60-second run.*
+   > *Join King Jelly in Jelly Bean: 60s Challenge — a fast-paced arcade gauntlet testing your reflexes, precision, and focus across 21 escalating 60-second mini-games and an epic World 1 boss finale!*
    >
    > *⭐ FEATURES:*
-   > * *20 Rapid-Fire Mini-Games: Dodge laser grids, bounce meteors, deflect spikes, slice cyber fruits, and outmaneuver the void!*
-   > * *Global Daily Seeded Gauntlet: Every player in the world gets the exact same 10-game sequence every 24 hours. Compete for Bronze, Silver, and Gold medals to maintain your daily streak!*
-   > * *Captain's Mascot Closet: Customize Captain Bean with 8 neon palettes and 8 unlockable hats.*
-   > * *Commander Dossier: Level up from Sprout Bean to Apex Legend with comprehensive lifetime stats tracking.*
-   > * *Tactical Haptic Feedback: Feel every bounce, slice, and close shave with immersive Android haptics.*
+   > * *21 Real 60-Second Mini-Games: Swallow cities in Void Eater, battle waves in Bean TD, dodge traffic, slice towers, and climb escalating Prestige levels!*
+   > * *World 1 Overworld & Boss Finale: Battle through 6 hand-crafted stages (1-1 to 1-5) and defeat Lord Brim in Stage 1-6 to unlock Endless Gauntlet!*
+   > * *Quests & Unlockable Comics: Complete arcade quests and milestones to unlock 11 original King Jelly comic issues!*
+   > * *Commander Dossier: Level up from Sprout Bean to Apex Legend with lifetime score, max cycle, and high-score tracking.*
+   > * *Tactical Haptic Feedback & Adaptive Audio: Feel every bounce, slice, and close shave with custom synth soundtracks and Android haptics.*
    > * *100% Offline & Private: No accounts, no sign-ins, and zero data tracking. Just pure arcade thrill.*
 3. **Graphics**:
    * Upload `store_assets/icon_512x512.png` to **App icon**.
@@ -155,15 +155,14 @@ Follow these exact steps when creating your release in the [Google Play Console]
 1. In the sidebar, navigate to **Production** (or **Closed testing** for initial beta rollout).
 2. Click **Create new release**.
 3. Under **App bundles**, upload `app-release.aab`.
-4. Set **Release name**: `1.0.0 (Initial Production Release)`.
+4. Set **Release name**: `1.1.0 (World 1 Overworld & Icon Sync)`.
 5. Enter **Release notes**:
    ```text
-   Initial launch of Jelly Bean: 60s Challenge!
-   - 20 rapid-fire micro-arcade games
-   - Daily Seeded Gauntlet mode with daily streak tracker
-   - Captain Bean Mascot Closet with unlockable skins and hats
-   - Commander Dossier lifetime stats and ranking system
-   - High-resolution shareable cybernetic score posters
-   - Immersive native haptic feedback
+   World 1 Overworld & Weebl Plaza Launch Update (v1.1.0):
+   - Brand-new Sunburst Plaza hub and 6-stage World 1 Overworld Map
+   - Final Boss 1-6 battle against Lord Brim's Citadel to unlock Endless Mode
+   - 21 fast-paced 60-second mini-games with Prestige 1..20 scaling
+   - Quests system and 11 unlockable King Jelly comic issues
+   - Custom adaptive BGM soundtrack, SFX, and updated launcher icons
    ```
 6. Click **Next** -> **Review release** -> **Start rollout to Production**! 🚀

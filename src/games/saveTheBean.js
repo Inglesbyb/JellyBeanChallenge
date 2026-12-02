@@ -1,7 +1,18 @@
 import Matter from 'matter-js';
 import { Game } from '../engine/Game.js';
 import { FX } from '../engine/fx.js';
-import { drawBean } from '../engine/bean.js';
+import {
+  STYLE_TOKENS,
+  preloadWeeblAtlas,
+  drawSprite,
+  drawSunburst,
+  drawComicPanel,
+  drawComicStarburst,
+  drawWeeblEyeCluster,
+  drawHeroCharacter,
+} from './weeblAtlas.js';
+
+const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
 
 const { Engine, Composite, Bodies, Body, Events } = Matter;
 const TAU = Math.PI * 2;
@@ -157,16 +168,26 @@ export class SaveTheBean extends Game {
     icon: '🐝',
     hint: 'DRAW a shield to protect the Bean from the angry bee swarm!',
     baseLikes: 5420,
+    isPrestige: false,
+    parScore60s: 4800,
+    cue: 'DRAW A SHIELD!',
+    prestigeCue: 'FIERCER BEES · LESS INK!',
+    scaling: {
+      beeForceMult: { base: 1.0, rate: 0.16, cap: 1.50, mode: 'up',   label: 'Bee Aggression' },
+      extraBees:    { base: 0,   rate: 0.22, cap: 4,    mode: 'up',   round: true, deltaFormat: 'abs', label: 'Bees / Hive' },
+      inkScale:     { base: 1.0, rate: 0.16, floor: 0.76, mode: 'down', label: 'Ink Cap' },
+    },
   };
 
   init(saved, score = 0) {
     this.fx = new FX();
+    preloadWeeblAtlas();
     this.score = score;
     this.levelIdx = (saved && Number.isFinite(saved.levelIdx)) ? Math.max(0, saved.levelIdx) : 0;
     this.totalStars = (saved && Number.isFinite(saved.totalStars)) ? Math.max(0, saved.totalStars) : 0;
 
-    // Reset button bounds (top right, comfortably below Reel header)
-    this.resetBtn = { x: 405, y: 108, r: 20, pressed: false };
+    // Reset button bounds cleanly below Reel SAFE_TOP header (`Y >= 130`)
+    this.resetBtn = { x: 410, y: 144, r: 19, pressed: false };
 
     // Collision listener
     this.onCollide = (ev) => this.handleCollision(ev);
@@ -196,7 +217,7 @@ export class SaveTheBean extends Game {
     // Drawing state
     this.points = [];
     this.inkUsed = 0;
-    this.maxInk = data.maxInk || 800;
+    this.maxInk = Math.round((data.maxInk || 800) * (this.diff.inkScale ?? 1));
     this.drawnBody = null;
     this.drawnRelPoints = null;
 
@@ -305,11 +326,12 @@ export class SaveTheBean extends Game {
     };
 
     // Setup Hives & Bees
+    const extra = this.diff.extraBees || 0;
     this.hives = data.hives.map((h, i) => ({
       x: h.x,
       y: h.y,
-      beesTotal: h.bees || 14,
-      beesRemaining: h.bees || 14,
+      beesTotal: (h.bees || 14) + extra,
+      beesRemaining: (h.bees || 14) + extra,
       isQueen: !!h.isQueen,
       shake: 0,
       openAnim: 0,
@@ -537,7 +559,7 @@ export class SaveTheBean extends Game {
         if (this.points.length === 0) {
           // First point
           this.points.push({ x: mx, y: my });
-          this.sounds.tone({ f: 480, to: 620, dur: 0.05, vol: 0.08 });
+          this.sounds.scribble();
         } else {
           const last = this.points[this.points.length - 1];
           const d = Math.hypot(mx - last.x, my - last.y);
@@ -556,7 +578,7 @@ export class SaveTheBean extends Game {
               this.inkUsed += d;
               // Occasional scratch sound & ink dust
               if (Math.random() < 0.25) {
-                this.sounds.noise({ dur: 0.03, from: 2200, to: 800, vol: 0.06 });
+                this.sounds.scribble();
                 this.fx.burst(mx, my, '#2b2d42', 2, 30, 0.2, 1.8);
               }
             }
@@ -696,7 +718,8 @@ export class SaveTheBean extends Game {
       const fy = nx * flutter;
 
       // Propulsion force towards Bean
-      const forceMag = bee.isQueen ? 0.0009 : 0.00055;
+      const fMult = this.diff.beeForceMult ?? 1;
+      const forceMag = (bee.isQueen ? 0.0009 : 0.00055) * fMult;
       Body.applyForce(bee.body, bPos, {
         x: (nx + fx) * forceMag,
         y: (ny + fy) * forceMag,
@@ -704,7 +727,7 @@ export class SaveTheBean extends Game {
 
       // Clamp bee velocity to prevent clipping
       const spd = Math.hypot(bee.body.velocity.x, bee.body.velocity.y);
-      const maxSpd = 5.6;
+      const maxSpd = 5.6 * Math.sqrt(fMult);
       if (spd > maxSpd) {
         Body.setVelocity(bee.body, {
           x: (bee.body.velocity.x / spd) * maxSpd,
@@ -780,8 +803,8 @@ export class SaveTheBean extends Game {
     ctx.save();
     ctx.translate(shake.x, shake.y);
 
-    // 1. Graph Paper Notebook Background
-    this.renderNotebook(ctx, W, H);
+    // 1. Sunlit Weebl HD Park Diorama Background
+    this.renderWeeblParkBackground(ctx, W, H);
 
     // 2. Hazards (Lava / Spikes)
     this.renderHazards(ctx);
@@ -795,129 +818,251 @@ export class SaveTheBean extends Game {
     // 5. Drawn Ink Line (Under construction OR dynamic rigid body)
     this.renderDrawnLine(ctx);
 
-    // 6. The Bean Mascot
+    // 6. The Pristine HD 3D Crowned Green Hero Bean
     this.renderBean(ctx);
 
-    // 7. Beehives
+    // 7. Tree-Branch Beehives
     this.renderHives(ctx);
 
-    // 8. Swarming Bees
+    // 8. Swarming #000-Inked Bees
     this.renderBees(ctx);
 
     // 9. Particles and FX
     this.fx.render(ctx);
 
-    // 10. Top HUD: Level Title, Ink Gauge, Stars, Reset Button, and Countdown
+    // 10. Comic HUD (Safely below Reel SAFE_TOP)
     this.renderHUD(ctx, W, H);
 
     ctx.restore();
   }
 
-  renderNotebook(ctx, W, H) {
-    // Warm notebook paper cream
-    ctx.fillStyle = '#fffdf7';
+  renderWeeblParkBackground(ctx, W, H) {
+    const t = this.stateTimer || 0;
+
+    // 1. Crisp Weebl Cartoon Blue-Sky -> Horizon Glow
+    const sky = ctx.createLinearGradient(0, 0, 0, H);
+    sky.addColorStop(0, STYLE_TOKENS.skyTop);
+    sky.addColorStop(0.32, STYLE_TOKENS.skyMid);
+    sky.addColorStop(0.68, STYLE_TOKENS.skyLow);
+    sky.addColorStop(1, STYLE_TOKENS.skyHorizon);
+    ctx.fillStyle = sky;
     ctx.fillRect(0, 0, W, H);
 
-    // Faint horizontal ruled notebook lines
-    ctx.strokeStyle = 'rgba(74, 144, 226, 0.12)';
-    ctx.lineWidth = 1.5;
-    for (let y = 110; y < H; y += 28) {
+    // 2. Gentle Weebl Sunburst Glow in mid-sky (high readability behind ink shields)
+    drawSunburst(ctx, W * 0.5, H * 0.58, 460, t * 0.08, 18, 0.16, false);
+
+    // 3. Slowly drifting #000-outlined Fluffy Clouds
+    const c1X = ((t * 9 + 45) % (W + 160)) - 80;
+    const c2X = ((t * 6 + 260) % (W + 180)) - 90;
+    drawSprite(ctx, 'cloud_1', c1X, 178, 92, 54, {
+      fallback: (cctx) => {
+        cctx.fillStyle = '#ffffff';
+        cctx.strokeStyle = STYLE_TOKENS.ink;
+        cctx.lineWidth = 2.4;
+        cctx.beginPath();
+        cctx.arc(-14, 4, 14, 0, TAU);
+        cctx.arc(6, -2, 18, 0, TAU);
+        cctx.arc(24, 6, 12, 0, TAU);
+        cctx.fill();
+        cctx.stroke();
+      },
+    });
+    drawSprite(ctx, 'cloud_2', c2X, 232, 78, 45, { fallback: () => {} });
+
+    // 4. Soft Hazy Distant Park Horizon Hills + Toy City Landmarks on outer horizons
+    ctx.save();
+    ctx.fillStyle = 'rgba(59, 130, 246, 0.24)';
+    ctx.beginPath();
+    ctx.moveTo(0, 560);
+    ctx.quadraticCurveTo(95, 504, 195, 540);
+    ctx.quadraticCurveTo(295, 496, 370, 534);
+    ctx.quadraticCurveTo(420, 514, W, 542);
+    ctx.lineTo(W, H);
+    ctx.lineTo(0, H);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+
+    ctx.save();
+    ctx.globalAlpha = 0.88;
+    drawSprite(ctx, 'city_palm_house', 52, 566, 76, 80, { fallback: () => {} });
+    drawSprite(ctx, 'city_donut_shop', 398, 574, 70, 76, { fallback: () => {} });
+    ctx.restore();
+
+    // 5. Rolling #000-Inked Emerald Meadow Hills
+    ctx.lineJoin = 'round';
+    ctx.fillStyle = '#16a34a';
+    ctx.strokeStyle = STYLE_TOKENS.ink;
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    ctx.moveTo(-10, 592);
+    ctx.quadraticCurveTo(115, 544, 240, 586);
+    ctx.quadraticCurveTo(360, 622, W + 10, 576);
+    ctx.lineTo(W + 10, H);
+    ctx.lineTo(-10, H);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = STYLE_TOKENS.grassTop;
+    ctx.beginPath();
+    ctx.moveTo(-10, 626);
+    ctx.quadraticCurveTo(135, 596, 285, 628);
+    ctx.quadraticCurveTo(385, 646, W + 10, 616);
+    ctx.lineTo(W + 10, H);
+    ctx.lineTo(-10, H);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Rich deep emerald turf shading below ground platforms for grounded bottom HUD contrast
+    const meadowGrad = ctx.createLinearGradient(0, 668, 0, H);
+    meadowGrad.addColorStop(0, '#16a34a');
+    meadowGrad.addColorStop(1, '#14532d');
+    ctx.fillStyle = meadowGrad;
+    ctx.fillRect(0, 668, W, H - 668);
+
+    // Subtle sunlit grass blades across foreground meadow
+    ctx.strokeStyle = '#4ade80';
+    ctx.lineWidth = 2.0;
+    ctx.lineCap = 'round';
+    for (let gx = 28; gx < W; gx += 76) {
       ctx.beginPath();
-      ctx.moveTo(0, y);
-      ctx.lineTo(W, y);
+      ctx.moveTo(gx, 722);
+      ctx.lineTo(gx - 4, 712);
+      ctx.moveTo(gx + 3, 722);
+      ctx.lineTo(gx + 6, 713);
       ctx.stroke();
     }
 
-    // Red vertical margin rule on the left
-    ctx.strokeStyle = 'rgba(239, 71, 111, 0.22)';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(42, 100);
-    ctx.lineTo(42, H);
-    ctx.stroke();
+    // Charming white #000-inked park fence rails along lower meadow
+    ctx.fillStyle = '#f8fafc';
+    ctx.strokeStyle = STYLE_TOKENS.ink;
+    ctx.lineWidth = 2.0;
+    ctx.fillRect(0, 618, W, 5);
+    ctx.strokeRect(-2, 618, W + 4, 5);
+    for (let px = 14; px < W; px += 34) {
+      ctx.beginPath();
+      ctx.roundRect(px, 608, 8, 28, 3);
+      ctx.fill();
+      ctx.stroke();
+    }
 
-    // Cute corner notebook doodles
-    ctx.save();
-    ctx.fillStyle = 'rgba(255, 183, 3, 0.25)';
-    ctx.strokeStyle = 'rgba(180, 120, 20, 0.35)';
-    ctx.lineWidth = 1.5;
-    // Tiny doodle honey jar in top left
-    ctx.beginPath();
-    ctx.roundRect(14, 116, 20, 22, 4);
-    ctx.fill();
-    ctx.stroke();
-    // Tiny jar lid
-    ctx.beginPath();
-    ctx.roundRect(11, 113, 26, 4, 2);
-    ctx.fillStyle = 'rgba(180, 120, 20, 0.3)';
-    ctx.fill();
-    ctx.stroke();
-
-    // Tiny doodle flower in bottom left
-    ctx.fillStyle = 'rgba(239, 71, 111, 0.2)';
-    ctx.beginPath();
-    ctx.arc(24, 760, 6, 0, TAU);
-    ctx.fill();
-    ctx.restore();
+    // 6. Side Oak Foliage Shoulders cleanly below the top HUD band
+    ctx.fillStyle = '#15803d';
+    ctx.strokeStyle = STYLE_TOKENS.ink;
+    ctx.lineWidth = 2.6;
+    for (const canopy of [
+      [-14, 186, 26],
+      [-4, 212, 20],
+      [W + 14, 186, 26],
+      [W + 4, 212, 20],
+    ]) {
+      ctx.beginPath();
+      ctx.arc(canopy[0], canopy[1], canopy[2], 0, TAU);
+      ctx.fill();
+      ctx.stroke();
+    }
+    ctx.fillStyle = '#4ade80';
+    ctx.lineWidth = 2.0;
+    for (const leaf of [
+      [2, 178, 12],
+      [W - 2, 178, 12],
+    ]) {
+      ctx.beginPath();
+      ctx.arc(leaf[0], leaf[1], leaf[2], 0, TAU);
+      ctx.fill();
+      ctx.stroke();
+    }
   }
 
   renderHazards(ctx) {
     const t = this.stateTimer;
     for (const h of this.hazards) {
       if (h.type === 'lava') {
-        // Candy Lava Pit
-        const lg = ctx.createLinearGradient(0, h.y - h.h / 2, 0, h.y + h.h / 2);
-        lg.addColorStop(0, '#ff4800');
-        lg.addColorStop(0.4, '#ff7b00');
-        lg.addColorStop(1, '#9d0208');
+        const left = h.x - h.w / 2;
+        const top = h.y - h.h / 2;
 
+        // #000-Inked Lava Gorge Pit
+        const lg = ctx.createLinearGradient(0, top, 0, h.y + h.h / 2);
+        lg.addColorStop(0, '#f97316');
+        lg.addColorStop(0.45, '#ea580c');
+        lg.addColorStop(1, '#991b1b');
         ctx.fillStyle = lg;
-        ctx.fillRect(h.x - h.w / 2, h.y - h.h / 2, h.w, h.h);
+        ctx.fillRect(left, top, h.w, h.h);
 
-        // Animated glowing lava surface ripples
-        ctx.fillStyle = '#ffbe0b';
-        const waveTop = h.y - h.h / 2;
+        // Inked bright molten top wave crest
+        ctx.fillStyle = '#fde047';
+        ctx.strokeStyle = STYLE_TOKENS.ink;
+        ctx.lineWidth = 2.8;
         ctx.beginPath();
-        ctx.moveTo(h.x - h.w / 2, waveTop);
-        for (let x = h.x - h.w / 2; x <= h.x + h.w / 2; x += 15) {
-          const wy = waveTop + Math.sin(x * 0.05 + t * 4) * 4;
-          ctx.lineTo(x, wy);
+        ctx.moveTo(left, top);
+        for (let x = left; x <= h.x + h.w / 2; x += 15) {
+          ctx.lineTo(x, top + Math.sin(x * 0.05 + t * 4) * 4.2);
         }
-        ctx.lineTo(h.x + h.w / 2, waveTop + 10);
-        ctx.lineTo(h.x - h.w / 2, waveTop + 10);
+        ctx.lineTo(h.x + h.w / 2, top + 12);
+        ctx.lineTo(left, top + 12);
+        ctx.closePath();
         ctx.fill();
+        ctx.stroke();
 
-        // Rising bubbles
+        // Rising #000-inked lava bubbles
+        ctx.fillStyle = '#fde047';
+        ctx.lineWidth = 2.0;
         for (let i = 0; i < 4; i++) {
-          const bx = h.x - h.w / 2 + 35 + ((i * 90 + t * 40) % h.w);
-          const by = waveTop + 8 - ((t * 25 + i * 15) % 35);
+          const bx = left + 35 + ((i * 90 + t * 40) % h.w);
+          const by = top + 8 - ((t * 25 + i * 15) % 32);
           ctx.beginPath();
-          ctx.arc(bx, by, 3 + (i % 3), 0, TAU);
-          ctx.fillStyle = 'rgba(255, 230, 110, 0.7)';
+          ctx.arc(bx, by, 3.6 + (i % 3), 0, TAU);
           ctx.fill();
+          ctx.stroke();
         }
       } else if (h.type === 'spikes') {
-        // Cartoon Spike Trap
         const spikeW = 16;
         const count = Math.floor(h.w / spikeW);
         const startX = h.x - h.w / 2;
         const topY = h.y - h.h / 2;
         const botY = h.y + h.h / 2;
 
-        ctx.fillStyle = '#2b2d42';
-        ctx.strokeStyle = '#1d3557';
-        ctx.lineWidth = 2;
+        // Heavy #000-inked steel base bar
+        ctx.fillStyle = '#334155';
+        ctx.strokeStyle = STYLE_TOKENS.ink;
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        ctx.roundRect(startX, botY - 12, h.w, 12, 4);
+        ctx.fill();
+        ctx.stroke();
 
+        ctx.lineJoin = 'round';
         for (let i = 0; i < count; i++) {
           const sx = startX + i * spikeW;
+          const midX = sx + spikeW / 2;
+          const baseCol = i % 2 === 0 ? '#ef4444' : '#f8fafc';
+          const shadeCol = i % 2 === 0 ? '#b91c1c' : '#cbd5e1';
+
+          ctx.fillStyle = baseCol;
           ctx.beginPath();
-          ctx.moveTo(sx, botY);
-          ctx.lineTo(sx + spikeW / 2, topY + 4);
-          ctx.lineTo(sx + spikeW, botY);
+          ctx.moveTo(sx, botY - 8);
+          ctx.lineTo(midX, topY + 4);
+          ctx.lineTo(midX, botY - 8);
           ctx.closePath();
-          // Alternate red-white candy stripes
-          ctx.fillStyle = i % 2 === 0 ? '#e63946' : '#f1faee';
           ctx.fill();
+
+          ctx.fillStyle = shadeCol;
+          ctx.beginPath();
+          ctx.moveTo(midX, botY - 8);
+          ctx.lineTo(midX, topY + 4);
+          ctx.lineTo(sx + spikeW, botY - 8);
+          ctx.closePath();
+          ctx.fill();
+
+          ctx.strokeStyle = STYLE_TOKENS.ink;
+          ctx.lineWidth = 2.2;
+          ctx.beginPath();
+          ctx.moveTo(sx, botY - 8);
+          ctx.lineTo(midX, topY + 4);
+          ctx.lineTo(sx + spikeW, botY - 8);
+          ctx.closePath();
           ctx.stroke();
         }
       }
@@ -933,82 +1078,92 @@ export class SaveTheBean extends Game {
       const hw = p.w / 2;
       const hh = p.h / 2;
 
-      // Platform body (chocolate earth / block)
-      ctx.fillStyle = '#6c584c';
-      ctx.strokeStyle = '#382923';
-      ctx.lineWidth = 3;
+      // Grounding comic offset drop shadow
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.25)';
       ctx.beginPath();
-      ctx.roundRect(-hw, -hh, p.w, p.h, 8);
-      ctx.fill();
-      ctx.stroke();
-
-      // Lush grass trim on top
-      ctx.fillStyle = '#588157';
-      ctx.beginPath();
-      ctx.roundRect(-hw + 1, -hh, p.w - 2, Math.min(14, p.h * 0.45), [8, 8, 4, 4]);
+      ctx.roundRect(-hw + 3, -hh + 5, p.w, p.h, 9);
       ctx.fill();
 
-      // Cute grass scalloped fringe
-      ctx.fillStyle = '#3a5a40';
-      for (let x = -hw + 10; x < hw - 10; x += 14) {
-        ctx.beginPath();
-        ctx.arc(x, -hh + 12, 3, 0, Math.PI);
-        ctx.fill();
+      // Solid earth slab + #000 ink contour
+      ctx.fillStyle = '#78350f';
+      ctx.strokeStyle = STYLE_TOKENS.ink;
+      ctx.lineWidth = 3.0;
+      ctx.beginPath();
+      ctx.roundRect(-hw, -hh, p.w, p.h, 9);
+      ctx.fill();
+
+      ctx.save();
+      ctx.clip();
+      ctx.fillStyle = '#92400e';
+      ctx.fillRect(-hw, -hh, p.w, Math.min(26, p.h * 0.6));
+
+      // Vibrant 2-tone Weebl grass overhang cap
+      const grassH = Math.min(18, Math.max(11, p.h * 0.42));
+      ctx.fillStyle = '#16a34a';
+      ctx.fillRect(-hw, -hh, p.w, grassH);
+      ctx.fillStyle = '#22c55e';
+      ctx.fillRect(-hw, -hh, p.w, grassH * 0.65);
+      ctx.fillStyle = '#86efac';
+      ctx.fillRect(-hw + 6, -hh + 2, Math.max(4, p.w - 12), 3);
+
+      // Inked scalloped turf divider
+      ctx.strokeStyle = STYLE_TOKENS.ink;
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.moveTo(-hw, -hh + grassH);
+      for (let x = -hw; x <= hw; x += 14) {
+        ctx.quadraticCurveTo(x + 7, -hh + grassH + 5, Math.min(hw, x + 14), -hh + grassH);
       }
+      ctx.stroke();
+      ctx.restore();
+
+      // Re-stroke bold outer comic contour
+      ctx.strokeStyle = STYLE_TOKENS.ink;
+      ctx.lineWidth = 3.0;
+      ctx.beginPath();
+      ctx.roundRect(-hw, -hh, p.w, p.h, 9);
+      ctx.stroke();
 
       ctx.restore();
     }
 
-    // Pegs (Wooden Anchor Posts with screw cross)
+    // #000-Inked Anchor Pegs
     for (const peg of this.pegs) {
       ctx.save();
       ctx.translate(peg.x, peg.y);
-
-      // Shadow
-      ctx.fillStyle = 'rgba(0,0,0,0.18)';
+      ctx.fillStyle = 'rgba(0,0,0,0.28)';
       ctx.beginPath();
-      ctx.arc(2, 3, peg.r, 0, TAU);
+      ctx.arc(2, 4, peg.r, 0, TAU);
       ctx.fill();
 
-      // Wooden Peg
-      const pg = ctx.createRadialGradient(-3, -3, 2, 0, 0, peg.r);
-      pg.addColorStop(0, '#dda15e');
-      pg.addColorStop(0.8, '#bc6c25');
-      pg.addColorStop(1, '#7f4f24');
-
-      ctx.fillStyle = pg;
-      ctx.strokeStyle = '#432818';
-      ctx.lineWidth = 3;
+      ctx.fillStyle = '#d97706';
+      ctx.strokeStyle = STYLE_TOKENS.ink;
+      ctx.lineWidth = 2.6;
       ctx.beginPath();
       ctx.arc(0, 0, peg.r, 0, TAU);
       ctx.fill();
       ctx.stroke();
 
-      // Inner Screw Metal Head
-      ctx.fillStyle = '#ced4da';
-      ctx.strokeStyle = '#495057';
-      ctx.lineWidth = 2;
+      ctx.fillStyle = '#e2e8f0';
+      ctx.lineWidth = 2.0;
       ctx.beginPath();
-      ctx.arc(0, 0, peg.r * 0.42, 0, TAU);
+      ctx.arc(0, 0, peg.r * 0.48, 0, TAU);
       ctx.fill();
       ctx.stroke();
 
-      // Crosshead screw indent
-      ctx.strokeStyle = '#343a40';
-      ctx.lineWidth = 2;
+      ctx.strokeStyle = STYLE_TOKENS.ink;
+      ctx.lineWidth = 2.0;
       ctx.beginPath();
       ctx.moveTo(-peg.r * 0.22, 0);
       ctx.lineTo(peg.r * 0.22, 0);
       ctx.moveTo(0, -peg.r * 0.22);
       ctx.lineTo(0, peg.r * 0.22);
       ctx.stroke();
-
       ctx.restore();
     }
   }
 
   renderObstacles(ctx) {
-    // Rotators
     for (const rot of this.rotators) {
       ctx.save();
       ctx.translate(rot.x, rot.y);
@@ -1017,53 +1172,51 @@ export class SaveTheBean extends Game {
       const hw = rot.w / 2;
       const hh = rot.h / 2;
 
-      // Wooden candy blade
-      ctx.fillStyle = '#e76f51';
-      ctx.strokeStyle = '#264653';
-      ctx.lineWidth = 3;
+      ctx.fillStyle = '#f97316';
+      ctx.strokeStyle = STYLE_TOKENS.ink;
+      ctx.lineWidth = 2.8;
       ctx.beginPath();
-      ctx.roundRect(-hw, -hh, rot.w, rot.h, 6);
+      ctx.roundRect(-hw, -hh, rot.w, rot.h, 7);
       ctx.fill();
       ctx.stroke();
 
-      // Center Axle Pin
-      ctx.fillStyle = '#ffd166';
+      ctx.fillStyle = '#fed7aa';
+      ctx.fillRect(-hw + 6, -hh + 2.5, Math.max(4, rot.w - 12), 3);
+
+      ctx.fillStyle = '#facc15';
+      ctx.lineWidth = 2.2;
       ctx.beginPath();
-      ctx.arc(0, 0, 8, 0, TAU);
+      ctx.arc(0, 0, 8.5, 0, TAU);
       ctx.fill();
       ctx.stroke();
 
       ctx.restore();
     }
 
-    // Boulders
     for (const b of this.boulders) {
       const pos = b.body.position;
       const angle = b.body.angle;
+      const baseCol = b.color || '#ef4444';
 
       ctx.save();
       ctx.translate(pos.x, pos.y);
+      ctx.fillStyle = 'rgba(0,0,0,0.26)';
+      ctx.beginPath();
+      ctx.arc(2, 4, b.r, 0, TAU);
+      ctx.fill();
+
       ctx.rotate(angle);
-
-      // Jawbreaker spherical gradient
-      const bg = ctx.createRadialGradient(-b.r * 0.35, -b.r * 0.35, 3, 0, 0, b.r);
-      bg.addColorStop(0, '#ffffff');
-      bg.addColorStop(0.3, b.color || '#e63946');
-      bg.addColorStop(0.85, '#a4161a');
-      bg.addColorStop(1, '#660708');
-
-      ctx.fillStyle = bg;
-      ctx.strokeStyle = '#2b0908';
-      ctx.lineWidth = 3;
+      ctx.fillStyle = baseCol;
+      ctx.strokeStyle = STYLE_TOKENS.ink;
+      ctx.lineWidth = 2.8;
       ctx.beginPath();
       ctx.arc(0, 0, b.r, 0, TAU);
       ctx.fill();
       ctx.stroke();
 
-      // Jawbreaker rings / spots
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.5)';
+      ctx.fillStyle = '#ffffff';
       ctx.beginPath();
-      ctx.arc(-b.r * 0.3, -b.r * 0.3, b.r * 0.22, 0, TAU);
+      ctx.ellipse(-b.r * 0.34, -b.r * 0.34, b.r * 0.24, b.r * 0.14, -0.5, 0, TAU);
       ctx.fill();
 
       ctx.restore();
@@ -1071,13 +1224,10 @@ export class SaveTheBean extends Game {
   }
 
   renderDrawnLine(ctx) {
-    // Case A: Still actively drawing (render user path directly)
     if (this.state === 'drawing' && this.points.length > 0) {
       this.drawStrokePath(ctx, this.points);
       return;
     }
-
-    // Case B: Dynamic Rigid Body (render via body transform)
     if (this.drawnBody && this.drawnRelPoints) {
       const pos = this.drawnBody.position;
       const angle = this.drawnBody.angle;
@@ -1092,53 +1242,51 @@ export class SaveTheBean extends Game {
   drawStrokePath(ctx, pts) {
     if (pts.length < 2) return;
 
+    const tracePath = (dy = 0) => {
+      ctx.beginPath();
+      ctx.moveTo(pts[0].x, pts[0].y + dy);
+      for (let i = 1; i < pts.length; i++) {
+        const p0 = pts[i - 1];
+        const p1 = pts[i];
+        const mx = (p0.x + p1.x) / 2;
+        const my = (p0.y + p1.y) / 2 + dy;
+        ctx.quadraticCurveTo(p0.x, p0.y + dy, mx, my);
+      }
+      ctx.lineTo(pts[pts.length - 1].x, pts[pts.length - 1].y + dy);
+    };
+
     ctx.save();
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
 
-    // 1. Dark bold outer comic outline
-    ctx.beginPath();
-    ctx.moveTo(pts[0].x, pts[0].y);
-    for (let i = 1; i < pts.length; i++) {
-      const p0 = pts[i - 1];
-      const p1 = pts[i];
-      const mx = (p0.x + p1.x) / 2;
-      const my = (p0.y + p1.y) / 2;
-      ctx.quadraticCurveTo(p0.x, p0.y, mx, my);
-    }
-    ctx.lineTo(pts[pts.length - 1].x, pts[pts.length - 1].y);
-    ctx.strokeStyle = '#1b1b2f';
-    ctx.lineWidth = 15;
+    // 0. Crisp comic offset shadow
+    tracePath(3.5);
+    ctx.strokeStyle = 'rgba(0, 0, 0, 0.28)';
+    ctx.lineWidth = 17;
     ctx.stroke();
 
-    // 2. Vibrant Royal Blue / Ink core
-    ctx.beginPath();
-    ctx.moveTo(pts[0].x, pts[0].y);
-    for (let i = 1; i < pts.length; i++) {
-      const p0 = pts[i - 1];
-      const p1 = pts[i];
-      const mx = (p0.x + p1.x) / 2;
-      const my = (p0.y + p1.y) / 2;
-      ctx.quadraticCurveTo(p0.x, p0.y, mx, my);
-    }
-    ctx.lineTo(pts[pts.length - 1].x, pts[pts.length - 1].y);
-    ctx.strokeStyle = '#4361ee';
-    ctx.lineWidth = 9;
+    // 1. Solid #000000 comic outer ink contour
+    tracePath(0);
+    ctx.strokeStyle = STYLE_TOKENS.ink;
+    ctx.lineWidth = 16.5;
     ctx.stroke();
 
-    // 3. Specular gloss highlight along top surface
-    ctx.beginPath();
-    ctx.moveTo(pts[0].x, pts[0].y - 2);
-    for (let i = 1; i < pts.length; i++) {
-      const p0 = pts[i - 1];
-      const p1 = pts[i];
-      const mx = (p0.x + p1.x) / 2;
-      const my = (p0.y + p1.y) / 2 - 2;
-      ctx.quadraticCurveTo(p0.x, p0.y - 2, mx, my);
-    }
-    ctx.lineTo(pts[pts.length - 1].x, pts[pts.length - 1].y - 2);
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.45)';
-    ctx.lineWidth = 3;
+    // 2. Deep cobalt cel under-band
+    tracePath(0.6);
+    ctx.strokeStyle = '#1d4ed8';
+    ctx.lineWidth = 11.2;
+    ctx.stroke();
+
+    // 3. Bright electric cyan-blue core
+    tracePath(-0.4);
+    ctx.strokeStyle = '#38bdf8';
+    ctx.lineWidth = 8.4;
+    ctx.stroke();
+
+    // 4. Crisp upper #ffffff highlight ribbon
+    tracePath(-2.2);
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.72)';
+    ctx.lineWidth = 2.6;
     ctx.stroke();
 
     ctx.restore();
@@ -1149,95 +1297,108 @@ export class SaveTheBean extends Game {
     const isStung = this.state === 'stung';
     const isWon = this.state === 'won';
     const isDefending = this.state === 'defending';
+    const isSketching = this.state === 'drawing' && this.points.length > 0;
+
+    // Grounding comic shadow cleanly beneath Bean feet
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.28)';
+    ctx.beginPath();
+    ctx.ellipse(b.x, b.y + 22, 20, 6, 0, 0, TAU);
+    ctx.fill();
+
+    // Find closest bee threat or active target for live eye-tracking & reaction intensity
+    let nearestBeeDist = Infinity;
+    let lookTargetX = this.hives?.[0]?.x ?? b.x;
+    for (const bee of this.bees || []) {
+      const bp = bee.body.position;
+      const d = Math.hypot(bp.x - b.x, bp.y - b.y);
+      if (d < nearestBeeDist) {
+        nearestBeeDist = d;
+        lookTargetX = bp.x;
+      }
+    }
+    if (isSketching) {
+      lookTargetX = this.points[this.points.length - 1].x;
+    }
+    const lookDir = clamp((lookTargetX - b.x) / 90, -0.85, 0.85);
 
     ctx.save();
-    ctx.translate(b.x, b.y);
+    ctx.translate(b.x, b.y + 22);
     ctx.rotate(b.angle);
 
-    const scale = isStung ? 1.0 + Math.min(0.35, b.stungAnim * 0.4) : 1.0;
-    ctx.scale(scale, scale);
+    if (isWon) {
+      drawComicStarburst(ctx, 0, -24, 38, 17, 10, '#fef08a', STYLE_TOKENS.ink, this.stateTimer * 5, 2.2);
+    }
 
-    // Mascot options
-    let eyeExpr = 'happy';
-    if (isStung) eyeExpr = 'squish';
-    else if (isWon) eyeExpr = 'wink';
-    else if (isDefending) eyeExpr = 'blink';
+    const scale = isStung ? 1.0 + Math.min(0.32, (b.stungAnim || 0) * 0.4) : 1.0;
+    const heroState =
+      isStung ? 'hurt'
+      : isWon ? 'cheer'
+      : isDefending ? (nearestBeeDist < 135 ? 'wobble' : 'balance')
+      : 'stand_alert';
+    const heroExpr =
+      isStung ? 'dizzy'
+      : isWon ? 'happy'
+      : isDefending && nearestBeeDist < 135 ? 'panic'
+      : isSketching ? 'happy'
+      : 'focus';
 
-    drawBean(ctx, 0, 0, 28, {
-      color: isStung ? '#ff758f' : '#25e6ff',
-      bellyColor: isStung ? '#ff4d6d' : '#1ec0db',
-      eyes: eyeExpr,
-      hat: isWon ? 'crown' : null,
-      dead: isStung,
+    drawHeroCharacter(ctx, 0, 0, 50, {
+      view: 'front',
+      state: heroState,
+      expr: heroExpr,
+      t: this.stateTimer * (isDefending && nearestBeeDist < 135 ? 6 : 4),
+      lookX: lookDir,
+      lean: clamp(lookDir * 0.16, -0.2, 0.2),
+      squashX: scale,
+      squashY: scale,
     });
 
-    // Anxious Sweat Drops during Defending
+    // #000-Inked Anxious Sweat Drops during swarm siege
     if (isDefending && !isStung && !isWon) {
-      const dropY = -18 + Math.sin(this.stateTimer * 8) * 3;
-      ctx.fillStyle = '#4cc9f0';
-      ctx.strokeStyle = '#0077b6';
-      ctx.lineWidth = 1.5;
+      const dropY = -38 + Math.sin(this.stateTimer * 9) * 3.5;
+      ctx.fillStyle = '#38bdf8';
+      ctx.strokeStyle = STYLE_TOKENS.ink;
+      ctx.lineWidth = 1.8;
       ctx.beginPath();
-      ctx.arc(16, dropY, 3, 0, TAU);
+      ctx.arc(20, dropY, 4.2, 0, TAU);
       ctx.fill();
       ctx.stroke();
     }
 
-    // Comical Stung Features: Giant Welts & Bandage
+    // Comical #000-Inked Stung Welts, Bandage & Tears
     if (isStung) {
-      // Swollen bumps on head
-      ctx.fillStyle = '#ef233c';
-      ctx.strokeStyle = '#800f2f';
-      ctx.lineWidth = 2;
+      ctx.fillStyle = '#ef4444';
+      ctx.strokeStyle = STYLE_TOKENS.ink;
+      ctx.lineWidth = 2.0;
+      for (const [wx, wy, wr] of [[-15, -40, 6], [17, -26, 6.5]]) {
+        ctx.beginPath();
+        ctx.arc(wx, wy, wr, 0, TAU);
+        ctx.fill();
+        ctx.stroke();
+      }
 
-      // Bump 1 (left forehead)
-      ctx.beginPath();
-      ctx.arc(-14, -20, 7, 0, TAU);
-      ctx.fill(); ctx.stroke();
-      // Little highlight
-      ctx.fillStyle = '#ffffff';
-      ctx.beginPath();
-      ctx.arc(-16, -22, 2, 0, TAU);
-      ctx.fill();
-
-      // Bump 2 (right cheek)
-      ctx.fillStyle = '#ef233c';
-      ctx.beginPath();
-      ctx.arc(15, -4, 8, 0, TAU);
-      ctx.fill(); ctx.stroke();
-      ctx.fillStyle = '#ffffff';
-      ctx.beginPath();
-      ctx.arc(13, -6, 2.5, 0, TAU);
-      ctx.fill();
-
-      // Adhesive Bandage across face
       ctx.save();
+      ctx.translate(0, -24);
       ctx.rotate(0.2);
-      ctx.fillStyle = '#ffbe0b';
-      ctx.strokeStyle = '#d48b00';
-      ctx.lineWidth = 1.5;
+      ctx.fillStyle = '#fde047';
+      ctx.strokeStyle = STYLE_TOKENS.ink;
+      ctx.lineWidth = 1.8;
       ctx.beginPath();
-      ctx.roundRect(-10, -8, 20, 8, 2);
+      ctx.roundRect(-10, -4, 20, 8, 2.5);
       ctx.fill();
       ctx.stroke();
-      // Little dots on bandage
-      ctx.fillStyle = '#d48b00';
-      ctx.beginPath();
-      ctx.arc(-4, -4, 1, 0, TAU);
-      ctx.arc(0, -4, 1, 0, TAU);
-      ctx.arc(4, -4, 1, 0, TAU);
-      ctx.fill();
       ctx.restore();
 
-      // Tear Fountains splashing out
       const tearT = this.stateTimer * 12;
-      ctx.fillStyle = 'rgba(76, 201, 240, 0.85)';
-      [-18, 18].forEach((tx, idx) => {
-        const dir = idx === 0 ? -1 : 1;
+      ctx.fillStyle = '#38bdf8';
+      ctx.strokeStyle = STYLE_TOKENS.ink;
+      ctx.lineWidth = 1.4;
+      for (const dir of [-1, 1]) {
         ctx.beginPath();
-        ctx.arc(tx + dir * (tearT % 12), -10 + (tearT % 14), 3, 0, TAU);
+        ctx.arc(dir * (18 + (tearT % 10)), -28 + (tearT % 14), 3.2, 0, TAU);
         ctx.fill();
-      });
+        ctx.stroke();
+      }
     }
 
     ctx.restore();
@@ -1250,15 +1411,40 @@ export class SaveTheBean extends Game {
       const shakeY = (Math.random() - 0.5) * 6 * h.shake;
       ctx.translate(h.x + shakeX, h.y + shakeY);
 
-      // Hanging vine / branch from ceiling
-      ctx.strokeStyle = '#40916c';
-      ctx.lineWidth = 3;
+      // Sturdy #000-Inked Arching Oak Branch from park side (keeps top HUD 100% clear)
+      const fromRight = h.x >= this.W * 0.5;
+      const edgeRelX = fromRight ? this.W - h.x + 16 : -h.x - 16;
+      const anchorRelY = Math.min(-34, 174 - h.y);
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.strokeStyle = STYLE_TOKENS.ink;
+      ctx.lineWidth = 10.5;
       ctx.beginPath();
-      ctx.moveTo(0, -h.y);
-      ctx.quadraticCurveTo(8, -h.y / 2, 0, -26);
+      ctx.moveTo(edgeRelX, anchorRelY);
+      ctx.quadraticCurveTo(edgeRelX * 0.36, anchorRelY - 12, 0, -34);
+      ctx.lineTo(0, -24);
       ctx.stroke();
 
-      // Beehive layered straw dome (Cartoon Skep)
+      ctx.strokeStyle = '#92400e';
+      ctx.lineWidth = 5.4;
+      ctx.stroke();
+
+      // Green #000-inked leaves along branch + hive crown
+      ctx.fillStyle = '#22c55e';
+      ctx.strokeStyle = STYLE_TOKENS.ink;
+      ctx.lineWidth = 2.2;
+      for (const [lx, ly, ang] of [
+        [-10, -34, -0.45],
+        [11, -34, 0.45],
+        [edgeRelX * 0.38, anchorRelY - 8, fromRight ? -0.3 : 0.3],
+      ]) {
+        ctx.beginPath();
+        ctx.ellipse(lx, ly, 9.5, 4.8, ang, 0, TAU);
+        ctx.fill();
+        ctx.stroke();
+      }
+
+      // #000-Inked Golden Cel Honey Skep Coils
       const layers = [
         { y: -22, rx: 14, ry: 7 },
         { y: -12, rx: 24, ry: 9 },
@@ -1268,42 +1454,54 @@ export class SaveTheBean extends Game {
       ];
 
       for (const lyr of layers) {
-        const hg = ctx.createLinearGradient(-lyr.rx, 0, lyr.rx, 0);
-        hg.addColorStop(0, '#ffb703');
-        hg.addColorStop(0.5, '#ffd166');
-        hg.addColorStop(1, '#fb8500');
-
-        ctx.fillStyle = hg;
-        ctx.strokeStyle = '#7c4d00';
-        ctx.lineWidth = 2.5;
+        ctx.fillStyle = '#facc15';
+        ctx.strokeStyle = STYLE_TOKENS.ink;
+        ctx.lineWidth = 2.6;
         ctx.beginPath();
         ctx.ellipse(0, lyr.y, lyr.rx, lyr.ry, 0, 0, TAU);
         ctx.fill();
+
+        ctx.save();
+        ctx.clip();
+        ctx.fillStyle = '#d97706';
+        ctx.fillRect(-lyr.rx, lyr.y + 1, lyr.rx * 2, lyr.ry);
+        ctx.fillStyle = '#fef9c3';
+        ctx.beginPath();
+        ctx.ellipse(-lyr.rx * 0.35, lyr.y - lyr.ry * 0.32, lyr.rx * 0.32, lyr.ry * 0.24, -0.15, 0, TAU);
+        ctx.fill();
+        ctx.restore();
+
+        ctx.strokeStyle = STYLE_TOKENS.ink;
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        ctx.ellipse(0, lyr.y, lyr.rx, lyr.ry, 0, 0, TAU);
         ctx.stroke();
       }
 
-      // Dark Entrance Doorway Hole
-      ctx.fillStyle = '#211710';
-      ctx.strokeStyle = '#583600';
-      ctx.lineWidth = 2;
+      // Hive Entrance Doorway
+      ctx.fillStyle = '#1e1b4b';
+      ctx.strokeStyle = STYLE_TOKENS.ink;
+      ctx.lineWidth = 2.2;
       ctx.beginPath();
       ctx.arc(0, 8, 9, 0, Math.PI, false);
       ctx.closePath();
       ctx.fill();
       ctx.stroke();
 
-      // Honey Dripping droplet
-      const dripY = 16 + Math.sin(this.stateTimer * 3 + h.x) * 4;
-      ctx.fillStyle = '#ffbe0b';
+      // Golden #000-inked Honey Droplet
+      const dripY = 17 + Math.sin(this.stateTimer * 3 + h.x) * 4;
+      ctx.fillStyle = '#facc15';
+      ctx.lineWidth = 2.0;
       ctx.beginPath();
-      ctx.arc(0, dripY, 3, 0, TAU);
+      ctx.arc(0, dripY, 4.0, 0, TAU);
       ctx.fill();
+      ctx.stroke();
 
-      // Queen Bee Crown on Hive
       if (h.isQueen) {
-        ctx.fillStyle = '#ffd166';
-        ctx.strokeStyle = '#b8860b';
-        ctx.lineWidth = 2;
+        ctx.fillStyle = '#fde047';
+        ctx.strokeStyle = STYLE_TOKENS.ink;
+        ctx.lineWidth = 2.2;
+        ctx.lineJoin = 'round';
         ctx.beginPath();
         ctx.moveTo(-12, -28);
         ctx.lineTo(-12, -38);
@@ -1331,129 +1529,104 @@ export class SaveTheBean extends Game {
       ctx.translate(pos.x, pos.y);
       ctx.rotate(angle);
 
-      // Flapping Translucent Gossamer Wings
+      const br = bee.isQueen ? 11.5 : 8.8;
       const wingSpread = Math.sin(bee.wingPhase) * 10;
-      ctx.fillStyle = 'rgba(235, 248, 255, 0.75)';
-      ctx.strokeStyle = 'rgba(100, 180, 240, 0.8)';
-      ctx.lineWidth = 1.2;
 
-      // Top wing
+      // #000-Inked Translucent Cartoon Wings
+      ctx.fillStyle = 'rgba(224, 242, 254, 0.88)';
+      ctx.strokeStyle = STYLE_TOKENS.ink;
+      ctx.lineWidth = 1.6;
       ctx.beginPath();
       ctx.ellipse(-2, -7 - wingSpread * 0.3, 7, 4 + Math.abs(wingSpread * 0.2), -0.3, 0, TAU);
       ctx.fill();
       ctx.stroke();
 
-      // Bottom wing
       ctx.beginPath();
       ctx.ellipse(-2, 7 + wingSpread * 0.3, 7, 4 + Math.abs(wingSpread * 0.2), 0.3, 0, TAU);
       ctx.fill();
       ctx.stroke();
 
-      // Oval Fluffy Bee Body
-      const br = bee.isQueen ? 11 : 8.5;
-      ctx.fillStyle = '#ffbe0b';
-      ctx.strokeStyle = '#3a2000';
-      ctx.lineWidth = 2;
+      // #000-Inked Striped Bumblebee Body
+      ctx.fillStyle = '#facc15';
       ctx.beginPath();
       ctx.ellipse(0, 0, br * 1.25, br, 0, 0, TAU);
       ctx.fill();
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.ellipse(0, 0, br * 1.25, br, 0, 0, TAU);
+      ctx.clip();
+      ctx.fillStyle = '#0f172a';
+      [-3.8, 0, 3.8].forEach((sx) => ctx.fillRect(sx - 1.2, -br, 2.4, br * 2));
+      ctx.restore();
+
+      ctx.strokeStyle = STYLE_TOKENS.ink;
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, br * 1.25, br, 0, 0, TAU);
       ctx.stroke();
 
-      // 3 Black Stripes
-      ctx.fillStyle = '#1b1b1b';
-      [-3, 0, 3].forEach((sx) => {
-        ctx.beginPath();
-        ctx.rect(sx - 1, -br * 0.9, 2.2, br * 1.8);
-        ctx.fill();
-      });
-
-      // Needle Stinger at tail
-      ctx.fillStyle = '#0b090a';
+      // Tail Stinger
+      ctx.fillStyle = STYLE_TOKENS.ink;
       ctx.beginPath();
-      ctx.moveTo(-br * 1.25, -2);
-      ctx.lineTo(-br * 1.25 - 4.5, 0);
-      ctx.lineTo(-br * 1.25, 2);
+      ctx.moveTo(-br * 1.22, -2.5);
+      ctx.lineTo(-br * 1.22 - 5, 0);
+      ctx.lineTo(-br * 1.22, 2.5);
       ctx.closePath();
       ctx.fill();
 
-      // Angry Cartoon Eyes at front
-      if (this.state === 'won') {
-        // Dizzy spiral eyes when won
-        ctx.strokeStyle = '#051923';
-        ctx.lineWidth = 1.5;
-        ctx.beginPath();
-        ctx.arc(br * 0.65, -2.5, 2.5, 0, TAU);
-        ctx.stroke();
-      } else {
-        ctx.fillStyle = '#ffffff';
-        ctx.beginPath();
-        ctx.arc(br * 0.65, -2.5, 3, 0, TAU);
-        ctx.fill();
-        // Slanted angry pupil
-        ctx.fillStyle = '#d90429';
-        ctx.beginPath();
-        ctx.arc(br * 0.75, -2.5, 1.6, 0, TAU);
-        ctx.fill();
-      }
+      drawWeeblEyeCluster(ctx, br * 0.64, -2.0, Math.max(2.6, br * 0.32), {
+        lookX: 0.35,
+        mood: this.state === 'won' ? 'dizzy' : 'angry',
+        lineW: 1.8,
+      });
 
       ctx.restore();
     }
   }
 
   renderHUD(ctx, W) {
-    // 1. Level Header Pill (comfortably below Reel header bar)
+    // 1. Weebl #000-Inked Level Panel safely below SAFE_TOP (`Y = 128..160`)
     ctx.save();
-    ctx.fillStyle = '#2b2d42';
-    ctx.beginPath();
-    ctx.roundRect(34, 92, 175, 32, 16);
-    ctx.fill();
+    drawComicPanel(ctx, 16, 128, 174, 32, 12, '#0f172a', {
+      lineWidth: 2.6,
+      shadowDx: 0,
+      shadowDy: 3,
+    });
 
     ctx.fillStyle = '#ffffff';
-    ctx.font = 'bold 12px system-ui, -apple-system, sans-serif';
+    ctx.font = "900 12px 'Fredoka', 'Outfit', sans-serif";
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
-    ctx.fillText(`LVL ${this.levelIdx + 1}: ${this.curLevel.name}`, 46, 108);
+    ctx.fillText(`LVL ${this.levelIdx + 1}: ${this.curLevel.name}`, 28, 144);
 
-    // 2. Ink Gauge / Tube
+    // 2. #000-Inked Ink Gauge Bar + Star Thresholds
     const inkX = 224;
-    const inkY = 98;
-    const inkW = 145;
+    const inkY = 134;
+    const inkW = 148;
     const inkH = 20;
     const inkFraction = Math.max(0, 1 - this.inkUsed / this.maxInk);
 
-    // Background tube
-    ctx.fillStyle = 'rgba(0, 0, 0, 0.1)';
-    ctx.strokeStyle = '#2b2d42';
-    ctx.lineWidth = 2.5;
-    ctx.beginPath();
-    ctx.roundRect(inkX, inkY, inkW, inkH, 10);
-    ctx.fill();
-    ctx.stroke();
+    drawComicPanel(ctx, inkX, inkY, inkW, inkH, 10, '#e2e8f0', {
+      lineWidth: 2.4,
+      shadowDx: 0,
+      shadowDy: 2.5,
+    });
 
-    // Ink Liquid Fill
     if (inkFraction > 0) {
-      const fillW = Math.max(6, (inkW - 4) * inkFraction);
-      const ig = ctx.createLinearGradient(inkX, 0, inkX + fillW, 0);
-      ig.addColorStop(0, '#4361ee');
-      ig.addColorStop(1, '#3a0ca3');
-      ctx.fillStyle = ig;
+      const fillW = Math.max(10, (inkW - 6) * inkFraction);
+      ctx.fillStyle = '#38bdf8';
       ctx.beginPath();
-      ctx.roundRect(inkX + 2, inkY + 2, fillW, inkH - 4, 8);
+      ctx.roundRect(inkX + 3, inkY + 3, fillW, inkH - 6, 7);
       ctx.fill();
-
-      // Liquid shine
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.4)';
-      ctx.beginPath();
-      ctx.roundRect(inkX + 4, inkY + 3, fillW - 4, 3, 1.5);
-      ctx.fill();
+      ctx.fillStyle = '#bae6fd';
+      ctx.fillRect(inkX + 6, inkY + 4.5, Math.max(2, fillW - 6), 3);
     }
 
-    // 3 Stars Threshold Indicators
-    const s1X = inkX + inkW * 0.3; // 3 Stars threshold
-    const s2X = inkX + inkW * 0.6; // 2 Stars threshold
-
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.6)';
-    ctx.lineWidth = 2;
+    const s1X = inkX + inkW * 0.3;
+    const s2X = inkX + inkW * 0.6;
+    ctx.strokeStyle = STYLE_TOKENS.ink;
+    ctx.lineWidth = 2.0;
     [s1X, s2X].forEach((sx) => {
       ctx.beginPath();
       ctx.moveTo(sx, inkY + 2);
@@ -1461,99 +1634,101 @@ export class SaveTheBean extends Game {
       ctx.stroke();
     });
 
-    // Star icons above ink bar
     const stars = inkFraction > 0.6 ? 3 : inkFraction > 0.3 ? 2 : 1;
+    ctx.font = "900 13px 'Fredoka', 'Outfit', sans-serif";
+    ctx.textAlign = 'center';
     for (let i = 0; i < 3; i++) {
-      const starActive = i < stars;
-      ctx.fillStyle = starActive ? '#ffd166' : 'rgba(0, 0, 0, 0.2)';
-      ctx.font = '13px sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText('⭐', inkX + 25 + i * 46, inkY - 7);
+      ctx.fillStyle = i < stars ? '#facc15' : 'rgba(15, 23, 42, 0.25)';
+      ctx.fillText('★', inkX + 24 + i * 48, inkY - 8);
     }
 
-    // Pencil Icon next to ink
-    ctx.font = '14px sans-serif';
+    ctx.font = "900 14px 'Fredoka', 'Outfit', sans-serif";
     ctx.textAlign = 'right';
-    ctx.fillText('✏️', inkX - 4, inkY + 13);
+    ctx.fillText('✏️', inkX - 6, inkY + 11);
 
-    // 3. Reset Button (↺)
+    // 3. #000-Bordered Comic Reset Button (`x: 410, y: 144`)
     const btn = this.resetBtn;
     ctx.save();
     ctx.translate(btn.x, btn.y);
+    ctx.fillStyle = 'rgba(0,0,0,0.35)';
+    ctx.beginPath();
+    ctx.arc(0, 3, btn.r, 0, TAU);
+    ctx.fill();
     if (btn.pressed) ctx.scale(0.92, 0.92);
 
-    // Button Shadow
-    ctx.fillStyle = 'rgba(0,0,0,0.15)';
-    ctx.beginPath();
-    ctx.arc(1, 2, btn.r, 0, TAU);
-    ctx.fill();
-
-    // Button Face
-    ctx.fillStyle = '#ffffff';
-    ctx.strokeStyle = '#2b2d42';
-    ctx.lineWidth = 2.5;
+    ctx.fillStyle = '#facc15';
+    ctx.strokeStyle = STYLE_TOKENS.ink;
+    ctx.lineWidth = 2.6;
     ctx.beginPath();
     ctx.arc(0, 0, btn.r, 0, TAU);
     ctx.fill();
     ctx.stroke();
 
-    // Reset Symbol ↺
-    ctx.fillStyle = '#2b2d42';
-    ctx.font = 'bold 20px sans-serif';
+    ctx.fillStyle = STYLE_TOKENS.ink;
+    ctx.font = "900 19px 'Fredoka', 'Outfit', sans-serif";
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText('↺', 0, 1);
     ctx.restore();
 
-    // 4. Circular Countdown Badge (Defending State)
+    // 4. Circular Defend Countdown Badge
     if (this.state === 'defending') {
       const timerSec = Math.max(0, this.defendTimer);
       const pulse = 1.0 + Math.max(0, (1 - (this.defendTimer % 1)) * 0.12);
 
       ctx.save();
-      ctx.translate(W / 2, 160);
+      ctx.translate(W / 2, 194);
       ctx.scale(pulse, pulse);
 
-      // Outer glow / shadow
-      ctx.fillStyle = 'rgba(0,0,0,0.12)';
+      ctx.fillStyle = 'rgba(0,0,0,0.32)';
       ctx.beginPath();
-      ctx.arc(2, 3, 28, 0, TAU);
+      ctx.arc(0, 4, 28, 0, TAU);
       ctx.fill();
 
-      // Circular Badge background
       ctx.fillStyle = '#ffffff';
-      ctx.strokeStyle = '#ef233c';
-      ctx.lineWidth = 4;
+      ctx.strokeStyle = STYLE_TOKENS.ink;
+      ctx.lineWidth = 2.8;
       ctx.beginPath();
       ctx.arc(0, 0, 28, 0, TAU);
       ctx.fill();
       ctx.stroke();
 
-      // Circular Ring Progress
-      const prog = timerSec / this.totalDefendTime;
-      ctx.strokeStyle = '#4361ee';
+      ctx.strokeStyle = 'rgba(239, 68, 68, 0.25)';
       ctx.lineWidth = 4;
       ctx.beginPath();
-      ctx.arc(0, 0, 28, -Math.PI / 2, -Math.PI / 2 + TAU * prog, false);
+      ctx.arc(0, 0, 22, 0, TAU);
       ctx.stroke();
 
-      // Time Text (Seconds remaining)
-      ctx.fillStyle = '#2b2d42';
-      ctx.font = 'bold 18px system-ui, sans-serif';
+      const prog = timerSec / this.totalDefendTime;
+      ctx.strokeStyle = timerSec <= 2 ? '#ef4444' : '#2563eb';
+      ctx.lineWidth = 4.5;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.arc(0, 0, 22, -Math.PI / 2, -Math.PI / 2 + TAU * prog, false);
+      ctx.stroke();
+
+      ctx.fillStyle = '#0f172a';
+      ctx.font = "900 17px 'Fredoka', 'Outfit', sans-serif";
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText(`${Math.ceil(timerSec)}s`, 0, 1);
-
       ctx.restore();
     }
 
-    // 5. Drawing Tutorial Prompt
-    if (this.state === 'drawing' && this.points.length === 0) {
-      const bob = Math.sin(this.stateTimer * 4) * 4;
-      ctx.fillStyle = '#2b2d42';
-      ctx.font = 'bold 15px system-ui, sans-serif';
+    // 5. Drawing Prompt Pill (appears gently after opening Reel cue fades)
+    if (this.state === 'drawing' && this.points.length === 0 && this.stateTimer > 1.8) {
+      const bob = Math.sin(this.stateTimer * 4) * 3;
+      const py = 172 + bob;
+      drawComicPanel(ctx, W / 2 - 134, py, 268, 30, 15, '#0f172a', {
+        lineWidth: 2.6,
+        shadowDx: 0,
+        shadowDy: 3,
+      });
+      ctx.fillStyle = '#fde047';
+      ctx.font = "900 13px 'Fredoka', 'Outfit', sans-serif";
       ctx.textAlign = 'center';
-      ctx.fillText('DRAW TO SHIELD THE BEAN! ✏️', W / 2, 160 + bob);
+      ctx.textBaseline = 'middle';
+      ctx.fillText('DRAW A SHIELD ABOVE THE BEAN! ✏️', W / 2, py + 15);
     }
 
     ctx.restore();

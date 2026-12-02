@@ -9,3 +9,4 @@ dist-ssr
 *.jks
 keystore.properties
 !keystore.properties.example
+marketing/*.mp4

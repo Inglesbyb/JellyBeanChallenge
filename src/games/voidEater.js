@@ -1,6 +1,28 @@
 import { Game } from '../engine/Game.js';
 import { FX } from '../engine/fx.js';
-import { drawBean } from '../engine/bean.js';
+import {
+  STYLE_TOKENS,
+  preloadWeeblAtlas,
+  drawSprite,
+  drawComicPanel,
+  drawComicStarburst,
+  drawComicText,
+  drawWeeblCelBean,
+  drawHeroCharacter,
+} from './weeblAtlas.js';
+
+import {
+  shadeColor,
+  mixColor,
+  toyRim,
+  toyLineW,
+  drawToyShadow,
+  drawToySphere,
+  drawToyBevelRect,
+  drawToyPill,
+  drawToyEyes,
+  traceRoundRect,
+} from '../engine/toyStyle.js';
 
 // Colossal 100X Scale Arena: 18,000 x 18,000 px!
 const WORLD = 18000;
@@ -86,6 +108,12 @@ const PROP_DEFS = {
   voidMine:           { size: 20, pts: 1800, minTier: 6, isHazard: true },
 };
 
+const EXTRUDED_PROP_KINDS = new Set([
+  'trash', 'redPhoneBox', 'mailbox', 'lionStatue', 'cavernClub', 'shed',
+  'cottage', 'gasStation', 'warehouse', 'townhouse', 'apt', 'albertDock',
+  'stJellyHall', 'liverBuilding', 'cathedral', 'donutShop', 'tower', 'sky', 'stadium',
+]);
+
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 function pseudoRandom(seed) {
@@ -93,17 +121,55 @@ function pseudoRandom(seed) {
   return s - Math.floor(s);
 }
 
+function shadeHex(col, delta = -0.3) {
+  let r = 35;
+  let g = 40;
+  let b = 66;
+  if (col && col[0] === '#') {
+    const raw = col.length === 4
+      ? `${col[1]}${col[1]}${col[2]}${col[2]}${col[3]}${col[3]}`
+      : col.slice(1, 7);
+    const n = parseInt(raw, 16);
+    if (!Number.isNaN(n)) {
+      r = (n >> 16) & 255;
+      g = (n >> 8) & 255;
+      b = n & 255;
+    }
+  } else if (col && col.startsWith('rgb')) {
+    const m = col.match(/\d+/g);
+    if (m && m.length >= 3) {
+      r = Number(m[0]);
+      g = Number(m[1]);
+      b = Number(m[2]);
+    }
+  }
+  const pct = clamp(Math.abs(delta) > 1 ? delta / 100 : delta, -0.9, 0.9);
+  const adj = (c) => (pct >= 0 ? Math.round(c + (255 - c) * pct) : Math.round(c * (1 + pct)));
+  const hex2 = (c) => clamp(adj(c), 0, 255).toString(16).padStart(2, '0');
+  return `#${hex2(r)}${hex2(g)}${hex2(b)}`;
+}
+
 export class VoidEater extends Game {
   static meta = {
     id: 'void-eater',
     title: 'Void Eater',
     icon: '🌀',
-    hint: 'DRAG to steer · ⚡ BOOST (SPACE / BTN) · AVOID HAZARDS & DODGE PREDATORS!',
+    hint: 'DRAG to steer · ⚡ BOOST · swallow the city!',
     baseLikes: 1420,
+    isPrestige: true,
+    parScore60s: 1800,
+    cue: 'SWALLOW THE CITY!',
+    prestigeCue: 'FASTER RIVALS & VOID DECAY!',
+    scaling: {
+      rivalSpeedMult: { base: 1.0, rate: 0.16, cap: 1.45, mode: 'up', label: 'Rival Speed' },
+      massScale:      { base: 1.0, rate: 0.16, cap: 1.70, mode: 'up', label: 'Mass Required' },
+      idleDecay:      { base: 0.0, rate: 0.18, cap: 0.009, mode: 'up', deltaFormat: 'abs', label: 'Idle Shrink' },
+    },
   };
 
   init(saved, score = 0) {
     this.fx = new FX();
+    preloadWeeblAtlas();
     this.score = score;
     // Prestige rank (1 = first playthrough). Set by Reel.js before init().
     this.pLevel = Math.max(1, this.prestige || 1);
@@ -127,6 +193,7 @@ export class VoidEater extends Game {
     this.shockCooldown = 0;
     this.boosting = false;
     this.boostHapT = 0;
+    this.rimThreatPull = 0;
 
     this.chunks = new Map();
     this.eatenProps = new Set();
@@ -156,20 +223,20 @@ export class VoidEater extends Game {
       { name: 'Cavern Ripper',      col: '#f72585', x: 11000, y: 3500,  baseR: 43, boss: true, title: '👑 Mathew St Stalker' },
     ];
 
-    // 44 Roaming Rival Holes across the city sectors
+    // 10x10 Grid Roaming Rival Holes across the city + Center-District Swarm Bots
     const prefixes = ['Apex', 'Shadow', 'Turbo', 'Gummy', 'Vortex', 'Chomp', 'Gulp', 'Titan', 'Cosmic', 'Abyss', 'Neon', 'Sugar', 'Savage', 'Brutal', 'Vicious'];
     const suffixes = ['Hunter', 'Maw', 'Reaper', 'Beast', 'Mayor', 'Demon', 'Fiend', 'King', 'Crusher', 'Swallow', 'Phantom', 'Horror', 'Void', 'Slayer'];
     const rivalColors = ['#ff4b5c', '#ffd166', '#06d6a0', '#ff70a6', '#4cc9f0', '#9b5de5', '#f15bb5', '#ffbe0b', '#e71d36', '#ff9f1c', '#2ec4b6', '#00f5d4', '#e63946'];
 
     const rivalRoster = [...districtBosses];
     let rIdx = 0;
-    for (let gy = 0; gy < 7; gy++) {
-      for (let gx = 0; gx < 7; gx++) {
-        if ((gx === 0 && gy === 1) || (gx === 1 && gy === 5) || (gx === 5 && gy === 5)) continue;
-        const x = 1200 + gx * 2500 + (pseudoRandom(rIdx * 11) - 0.5) * 800;
-        const y = 1200 + gy * 2500 + (pseudoRandom(rIdx * 13) - 0.5) * 800;
+    for (let gy = 0; gy < 10; gy++) {
+      for (let gx = 0; gx < 10; gx++) {
+        const x = 1100 + gx * 1750 + (pseudoRandom(rIdx * 11) - 0.5) * 650;
+        const y = 1100 + gy * 1750 + (pseudoRandom(rIdx * 13) - 0.5) * 650;
+        if (Math.hypot(x - WORLD / 2, y - WORLD / 2) < 480) continue;
         const name = `${prefixes[rIdx % prefixes.length]}${suffixes[(rIdx * 3) % suffixes.length]}`;
-        const scale = 0.85 + pseudoRandom(rIdx * 17) * 0.85;
+        const scale = 0.85 + pseudoRandom(rIdx * 17) * 0.95;
         rivalRoster.push({
           name,
           col: rivalColors[rIdx % rivalColors.length],
@@ -180,6 +247,24 @@ export class VoidEater extends Game {
         });
         rIdx++;
       }
+    }
+
+    // 12 Central Sector Bots so early-game action has constant rivals & threats
+    for (let s = 0; s < 12; s++) {
+      const ang = (s / 12) * TAU + 0.25;
+      const dist = 560 + (s % 3) * 420 + pseudoRandom(900 + s) * 180;
+      const x = WORLD / 2 + Math.cos(ang) * dist;
+      const y = WORLD / 2 + Math.sin(ang) * dist;
+      const name = `${prefixes[(s + 5) % prefixes.length]}${suffixes[(s * 5) % suffixes.length]}`;
+      const scale = 0.8 + pseudoRandom(700 + s) * 0.85;
+      rivalRoster.push({
+        name,
+        col: rivalColors[(s + 2) % rivalColors.length],
+        x, y,
+        scale,
+        boss: false,
+        title: 'Sector Stalker',
+      });
     }
 
     this.rivals = rivalRoster.map((d) => ({
@@ -242,85 +327,96 @@ export class VoidEater extends Game {
     return clamp(45 / (this.hole.r + 18), 0.16, 1.4);
   }
 
-  /* --------------------------------------------------- Real Liverpool Geographic District Engine */
+  /* --------------------------------------------------- Sunlight Weebl Liverpool District Engine */
   getDistrictInfo(x, y) {
+    // Center Spawn Intersection & Starter Snack Square (`WORLD / 2 = 9000, 9000`)
+    if (x >= 8400 && x < 10200 && y >= 8400 && y < 10200) {
+      return {
+        id: 'starterCore',
+        name: '🍩 Candy Crosswalk & Civic Corner',
+        turf: '#22c55e',
+        street: '#475569',
+        starterCore: true,
+        desc: 'Sunlit crossings, frosted Donut shops & vibrant Weebl blocks',
+      };
+    }
     if (x < 2400) {
       return {
         id: 'docks',
         name: '⚓ Royal Albert Dock & Maritime Basins',
-        turf: '#102235',
-        street: '#1c1b26',
+        turf: '#38bdf8',
+        street: '#64748b',
         cobble: true,
-        desc: 'Interlocking water basins, red-brick warehouses, quayside swing bridges',
+        desc: 'Turquoise harbor basins, brick warehouses & waterfront swing bridges',
       };
     }
     if (x >= 2400 && x < 4500 && y < 9000) {
       return {
         id: 'strand',
         name: '🏛️ Pier Head & The Strand Grand Arterial Boulevard',
-        turf: '#1e2438',
-        street: '#141622',
+        turf: '#4ade80',
+        street: '#475569',
         broadAvenue: true,
-        desc: 'The Three Graces, grand Portland stone esplanades & 8-lane boulevard',
+        desc: 'Liver Building towers, cream stone esplanades & 8-lane boulevard',
       };
     }
     if (x >= 4500 && x < 8500 && y < 8500) {
       return {
         id: 'civic',
         name: '🏛️ St. George\'s Neoclassical Plateau & Lime Street',
-        turf: '#2a223a',
-        street: '#242032',
+        turf: '#fef3c7',
+        street: '#64748b',
         stonePlaza: true,
-        desc: 'Sweeping classical terraces, bronze equestrian statues & Corinthian pillars',
+        desc: 'Sunny sandstone terraces, lion statues & St. Jelly Hall',
       };
     }
     if (x >= 8500 && x < 13500 && y < 8000) {
       return {
         id: 'cavern',
         name: '🎸 The Cavern Quarter & Mathew Street Alleys',
-        turf: '#341a24',
-        street: '#2a1620',
+        turf: '#fed7aa',
+        street: '#64748b',
         tightAlleys: true,
-        desc: 'Winding cobblestone pedestrian alleys, brick archways & neon music pub signs',
+        desc: 'Brick pedestrian alleys, Donut corners & cheerful music cafés',
       };
     }
     if (x >= 13500 && y < 7500) {
       return {
         id: 'theme',
         name: '🎡 Gummy Land & Pier Fairgrounds',
-        turf: '#381635',
-        street: '#28142c',
+        turf: '#4ade80',
+        street: '#475569',
         carnival: true,
-        desc: 'Giant Ferris wheel, candy floss pavilions & festive promenade',
+        desc: 'Giant Ferris wheel, pastel boardwalks & candy stands',
       };
     }
     if (y >= 8500 && x < 8500) {
       return {
         id: 'georgian',
         name: '🌹 Georgian Quarter, Falkner Square & Hope St Axis',
-        turf: '#163222',
-        street: '#1c2232',
+        turf: '#22c55e',
+        street: '#475569',
         gardenSquare: true,
-        desc: 'Circular garden squares, London plane trees & twin monumental Cathedrals',
+        desc: 'Circular park squares, Palm House domes & twin Cathedrals',
       };
     }
     if (y >= 8000 && x >= 8500) {
       return {
         id: 'stadium',
         name: '🏟️ Stanley Park Boating Lakes & Anfield Colosseum',
-        turf: '#123028',
-        street: '#14222a',
+        turf: '#4ade80',
+        street: '#475569',
         parkLakes: true,
-        desc: 'Curving ornamental lakes, football pitch turf markings & stadium forecourt',
+        desc: 'Curving blue lakes, brick bridges & football stadium forecourt',
       };
     }
     return {
       id: 'metro',
-      name: '🏙️ Commercial Core & Diagonal Radial Boulevards',
-      turf: '#1f223d',
-      street: '#16192a',
+      name: '🏙️ Commercial Core & Radial Boulevards',
+      turf: '#22c55e',
+      street: '#475569',
       diagonal: true,
-      desc: 'Historic radial boulevards fanning inward with triangular plazas',
+      desc: 'Crisp sunlit intersections, townhouses & bustling shops',
     };
   }
 
@@ -365,6 +461,15 @@ export class VoidEater extends Game {
       addProp(kind, wx + 96, wy + oy);
     });
 
+    // Dense 2.5D jellybean candy clusters near street corners for instant vacuum satisfaction
+    const clusterX = wx + 132 + (cx % 2) * 320;
+    const clusterY = wy + 132 + (cy % 2) * 300;
+    for (let jb = 0; jb < 7; jb++) {
+      const a = (jb / 7) * TAU;
+      const distJb = jb === 0 ? 0 : 14 + (jb % 2) * 8;
+      addProp('sugarDrop', clusterX + Math.cos(a) * distJb, clusterY + Math.sin(a) * distJb, a);
+    }
+
     // Pigeons and seagulls hopping around searching for crumbs!
     addProp('pigeon', wx + 175, wy + 165);
     addProp('pigeon', wx + 380, wy + 210);
@@ -398,14 +503,30 @@ export class VoidEater extends Game {
     // =========================================================================
     // 🏛️ DISTRICT SPECIFIC LANDMARKS & HIGHER TIER PROPS
     // =========================================================================
-    if (dist.id === 'docks') {
+    if (dist.id === 'starterCore') {
+      // Vivid Weebl Opening Street Block right around spawn (9000, 9000)
+      addProp('donutShop', wx + 420, wy + 400, 0);
+      addProp('superlambanana', wx + 225, wy + 250, 0, '#facc15');
+      addProp('townhouse', wx + 225, wy + 455, 0, '#ef4444');
+      addProp('redPhoneBox', wx + 130, wy + 150, 0, '#ef4444');
+      addProp('mailbox', wx + 490, wy + 150, 0, '#ef4444');
+      addProp('tree', wx + 170, wy + 340, 0, '#22c55e');
+      addProp('tree', wx + 470, wy + 220, 0, '#22c55e');
+      addProp('doubleDecker', wx + 260, wy + 48, 0, '#ef4444');
+      addProp('taxi', wx + 430, wy + 48, 0, '#facc15');
+      addProp('car', wx + 48, wy + 290, Math.PI / 2, '#38bdf8');
+      addProp('bench', wx + 320, wy + 150, 0);
+      addProp('ped', wx + 185, wy + 145, 0);
+      addProp('ped', wx + 350, wy + 475, 0);
+      addProp('ped', wx + 480, wy + 300, 0);
+    } else if (dist.id === 'docks') {
       // Royal Albert Dock Basin Quayside
       addProp('anchorMonument', wx + 280, wy + 200, 0, '#1c1b24');
       addProp('albertDock', wx + 480, wy + 300, 0, '#8b263e');
       addProp('warehouse', wx + 180, wy + 480, 0, '#6c584c');
       addProp('swingBridge', wx + 380, wy + 80, Math.PI / 2);
       [140, 220, 300, 380, 460].forEach((ox) => {
-        addProp('bollard', wx + ox, wy + 115, 0, '#111');
+        addProp('bollard', wx + ox, wy + 115, 0, '#1e293b');
       });
       addProp('ped', wx + 200, wy + 130, 0);
       addProp('ped', wx + 360, wy + 130, 0);
@@ -414,7 +535,7 @@ export class VoidEater extends Game {
       // The Strand 8-Lane Boulevard & Pier Head
       addProp('liverBuilding', wx + 380, wy + 340, 0, '#4a5759');
       addProp('doubleDecker', wx + 240, wy + 80, 0, '#d90429');
-      addProp('taxi', wx + 420, wy + 80, 0, '#111');
+      addProp('taxi', wx + 420, wy + 80, 0, '#1e293b');
       addProp('redPhoneBox', wx + 120, wy + 140, 0, '#e63946');
       addProp('mailbox', wx + 150, wy + 140, 0, '#e63946');
       addProp('superlambanana', wx + 220, wy + 460, 0, '#ffd60a');
@@ -499,7 +620,7 @@ export class VoidEater extends Game {
       addProp('tower', wx + 240, wy + 240, 0);
       addProp('sky', wx + 460, wy + 350, 0);
       addProp('apt', wx + 240, wy + 460, 0);
-      addProp('taxi', wx + 290, wy + 60, 0, '#111');
+      addProp('taxi', wx + 290, wy + 60, 0, '#1e293b');
       addProp('doubleDecker', wx + 420, wy + 60, 0, '#d90429');
       addProp('ped', wx + 200, wy + 140, 0);
     }
@@ -543,10 +664,10 @@ export class VoidEater extends Game {
     const isPlayer = h === this.hole;
     const efficiency = propSize / Math.max(8, h.r * 0.85);
     const scaling = Math.min(1.4, Math.max(0.25, efficiency));
-    // Sizing up at a rewarding pace so players can reach maximum size in ~40-50s
-    const mult = isPlayer ? 2.2 : 0.65;
-    // Prestige: every level demands +20% more mass for the same growth.
-    const massScale = 1 + 0.2 * ((this.pLevel || 1) - 1);
+    // Slower player growth makes climbing tiers a multi-stage battle while bots stay competitive
+    const mult = isPlayer ? 1.1 : 0.9;
+    // Bounded Prestige mass scale from SSOT meta.scaling
+    const massScale = this.diff.massScale ?? 1;
     const rate = (propSize * mult * scaling) / ((1 + Math.sqrt(h.r) * 0.22) * (isPlayer ? massScale : 1));
     h.r = Math.min(1000, h.r + rate);
     if (isPlayer) this.sinceEat = 0;
@@ -617,11 +738,14 @@ export class VoidEater extends Game {
             const pull = (70 + h.r * 0.4) * dt;
             p.x += (dx / d) * pull;
             p.y += (dy / d) * pull;
+            p.sucking = true;
+            p.pullAng = Math.atan2(dy, dx);
           }
 
           if (d < h.r - p.size * 0.3) {
             p.fall = 0.001;
             p.owner = h;
+            p.pullAng = Math.atan2(h.y - p.y, h.x - p.x);
             this.fallingProps.add(p);
           }
         }
@@ -631,6 +755,7 @@ export class VoidEater extends Game {
 
   absorbRival(rv, dt) {
     if (rv.dead) return;
+    if (Math.hypot(rv.x - this.hole.x, rv.y - this.hole.y) > 4500) return;
     const rReach = rv.r * 1.55;
     const minCX = Math.max(0, Math.floor((rv.x - rReach) / CHUNK_SIZE));
     const maxCX = Math.min(CHUNKS_ACROSS - 1, Math.floor((rv.x + rReach) / CHUNK_SIZE));
@@ -658,6 +783,7 @@ export class VoidEater extends Game {
           if (d < rv.r - p.size * 0.3) {
             p.fall = 0.001;
             p.owner = rv;
+            p.pullAng = Math.atan2(rv.y - p.y, rv.x - p.x);
             this.fallingProps.add(p);
           }
         }
@@ -730,8 +856,8 @@ export class VoidEater extends Game {
 
     // Prestige idle decay: stop eating for 2.5s and the void slowly shrinks.
     this.sinceEat += dt;
-    if (this.pLevel > 1 && this.sinceEat > 2.5 && !this.maxSizeCelebrated && h.r > 16) {
-      h.r = Math.max(16, h.r * (1 - 0.0035 * (this.pLevel - 1) * dt * 10));
+    if ((this.diff.idleDecay || 0) > 0 && this.sinceEat > 2.5 && !this.maxSizeCelebrated && h.r > 16) {
+      h.r = Math.max(16, h.r * (1 - this.diff.idleDecay * dt * 10));
     }
 
     // Check for reaching maximum size (Cosmic Singularity)
@@ -803,6 +929,11 @@ export class VoidEater extends Game {
       }
     }
 
+    // Clear transient pull state before suction pass
+    for (let i = 0; i < this.activeProps.length; i++) {
+      this.activeProps[i].sucking = false;
+    }
+
     this.absorb(h, dt);
     for (const rv of this.rivals) {
       if (!rv.dead) this.absorbRival(rv, dt);
@@ -817,9 +948,12 @@ export class VoidEater extends Game {
         this.fallingProps.delete(p);
         continue;
       }
-      p.fall += dt * 3.5;
-      p.x += (o.x - p.x) * Math.min(1, dt * 10);
-      p.y += (o.y - p.y) * Math.min(1, dt * 10);
+      p.fall += dt * 3.2;
+      const pullDx = o.x - p.x;
+      p.x += pullDx * Math.min(1, dt * 8.5);
+      p.y += ((o.y + p.fall * o.r * 0.28) - p.y) * Math.min(1, dt * 8.5);
+      const tiltDir = (Math.cos(p.pullAng || 0) >= 0) ? 1 : -1;
+      p.rot += tiltDir * dt * 2.9;
 
       if (p.fall >= 1) {
         p.dead = true;
@@ -889,30 +1023,30 @@ export class VoidEater extends Game {
       this.sounds.laser();
       this.haptics.heavy();
     } else if (p.size <= 8) {
-      // Micro sweets: rate-limited ring to prevent particle bloat
+      // Micro sweets: crisp gold ring burst
       if (this.ringCooldown <= 0) {
-        this.fx.ring(this.hole.x, this.hole.y, '#ffd166', this.hole.r * this.zoom * 1.2, 0.15, 2);
+        this.fx.ring(this.hole.x, this.hole.y, '#facc15', this.hole.r * this.zoom * 1.25, 0.16, 2.2);
         this.ringCooldown = 0.08;
       }
     } else if (p.size < 20) {
       if (this.ringCooldown <= 0) {
-        this.fx.ring(this.hole.x, this.hole.y, '#25e6ff', this.hole.r * this.zoom * 1.3, 0.2, 2.5);
+        this.fx.ring(this.hole.x, this.hole.y, '#22c55e', this.hole.r * this.zoom * 1.35, 0.2, 2.8);
         this.ringCooldown = 0.08;
       }
     } else if (p.size < 40) {
-      this.fx.ring(this.hole.x, this.hole.y, '#ffd166', this.hole.r * this.zoom * 1.45, 0.25, 3);
+      this.fx.ring(this.hole.x, this.hole.y, '#facc15', this.hole.r * this.zoom * 1.5, 0.25, 3.2);
       if (this.eatTextCooldown <= 0) {
-        this.fx.text(this.hole.x, this.hole.y - this.hole.r - 20 * k, `+${this.batchPts} PTS`, '#ffd166', 22);
+        this.fx.text(this.hole.x, this.hole.y - this.hole.r - 20 * k, `+${this.batchPts} PTS`, '#fde047', 22);
         this.batchPts = 0;
         this.eatTextCooldown = 0.32;
       }
       this.haptics.light();
     } else {
-      this.fx.ring(this.hole.x, this.hole.y, '#ff4fa3', this.hole.r * this.zoom * 1.7, 0.35, 4);
-      this.fx.burst(this.hole.x, this.hole.y, '#ffd166', 10, 130 * k, 0.45, 3);
+      this.fx.ring(this.hole.x, this.hole.y, '#22c55e', this.hole.r * this.zoom * 1.75, 0.35, 4);
+      this.fx.burst(this.hole.x, this.hole.y, '#facc15', 10, 140 * k, 0.45, 3.2);
       this.fx.shake(3.5, 0.18);
       if (this.eatTextCooldown <= 0) {
-        this.fx.text(this.hole.x, this.hole.y - this.hole.r - 24 * k, `DEVOUR! +${this.batchPts}`, '#ff4fa3', 24);
+        this.fx.text(this.hole.x, this.hole.y - this.hole.r - 24 * k, `CHOMP! +${this.batchPts}`, '#fde047', 24);
         this.batchPts = 0;
         this.eatTextCooldown = 0.35;
       }
@@ -952,6 +1086,7 @@ export class VoidEater extends Game {
   /* --------------------------------------------------- Aggressive Apex Predator AI Engine */
   updateRivals(dt) {
     const h = this.hole;
+    this.rimThreatPull = 0;
     let closestHunterDist = Infinity;
     let closestHunterObj = null;
 
@@ -1146,8 +1281,8 @@ export class VoidEater extends Game {
       const dy = ty - rv.y;
       const d = Math.hypot(dx, dy) || 1;
 
-      // Dynamic rival speed physics: natural mass scaling + surge lunges
-      const pSpd = 1 + 0.06 * ((this.pLevel || 1) - 1);
+      // Dynamic rival speed physics: SSOT bounded prestige ramp + surge lunges
+      const pSpd = this.diff.rivalSpeedMult ?? 1;
       const naturalSpeed = Math.max(90, 140 - (rv.r - 16) * 0.04) * pSpd;
       const baseSp = naturalSpeed * speedMultiplier;
       const accelK = Math.min(1, dt * (rv.surging ? 8.0 : 4.0));
@@ -1166,7 +1301,7 @@ export class VoidEater extends Game {
           continue;
         }
 
-        // 1. RIVAL IS BIGGER THAN PLAYER -> SWALLOWS & ELIMINATES PLAYER!
+        // 1. RIVAL IS BIGGER THAN PLAYER -> MUST SWALLOW MAJORITY OF PLAYER TO ELIMINATE
         if (rv.r >= h.r + 1.0) {
           if (this.grace > 0) {
             // Push apart during initial 1s spawn grace only
@@ -1176,13 +1311,25 @@ export class VoidEater extends Game {
             h.x += nx * push;
             h.y += ny * push;
           } else {
-            // Bigger enemy crashes into player -> ELIMINATES PLAYER!
-            if (this.die(`Devoured by ${rv.name} (${rv.title})`)) {
-              this.fx.burst(h.x, h.y, '#ff4b5c', 44, 320 / this.zoom, 0.95, 6);
-              this.fx.ring(rv.x, rv.y, rv.color, rv.r * this.zoom * 1.5, 0.5, 4);
-              this.fx.shake(18, 0.55);
-              this.sounds.tick();
-              this.haptics.heavy();
+            // Require enemy pit to cover the majority (~66%+) of player's hole before eliminating
+            const swallowDist = Math.max(4, rv.r - h.r * 0.25);
+            if (pd <= swallowDist) {
+              if (this.die(`Devoured by ${rv.name} (${rv.title})`)) {
+                this.fx.burst(h.x, h.y, '#ff4b5c', 44, 320 / this.zoom, 0.95, 6);
+                this.fx.ring(rv.x, rv.y, rv.color, rv.r * this.zoom * 1.5, 0.5, 4);
+                this.fx.shake(18, 0.55);
+                this.sounds.tick();
+                this.haptics.heavy();
+              }
+            } else {
+              // Rim overlap only: apply gentle tug & danger highlight so player can pull away
+              const depthRatio = clamp((h.r + rv.r - pd) / Math.max(1, h.r + rv.r - swallowDist), 0, 1);
+              this.rimThreatPull = Math.max(this.rimThreatPull, depthRatio);
+              const pull = (55 + depthRatio * 95) * dt;
+              const nx = (rv.x - h.x) / (pd || 1);
+              const ny = (rv.y - h.y) / (pd || 1);
+              h.x = clamp(h.x + nx * pull, h.r, WORLD - h.r);
+              h.y = clamp(h.y + ny * pull, h.r, WORLD - h.r);
             }
           }
 
@@ -1228,7 +1375,7 @@ export class VoidEater extends Game {
     const halfT = oy / sc + 120;
     const halfB = (H - oy) / sc + 120;
 
-    ctx.fillStyle = '#0a0d1a';
+    ctx.fillStyle = '#06b6d4';
     ctx.fillRect(0, 0, W, H);
 
     ctx.save();
@@ -1236,29 +1383,33 @@ export class VoidEater extends Game {
     ctx.scale(sc, sc);
     ctx.translate(-h.x, -h.y);
 
-    // 1. Draw Authentic Bird's Eye Liverpool Urban Map
+    // 1. Draw Bright Weebl Daylight Toy Metropolis & Trams/Boats
     this.drawCityMap(ctx, h, halfW, halfT, halfB);
+    this.drawAmbientTrams(ctx, h, halfW, halfT, halfB);
 
-    // 2. Draw Props in Depth Order
-    this.activeProps.sort((a, b) => a.size - b.size);
+    // 2. Draw Ground Micro-Debris First (underneath hole rims so candies pour straight in)
+    const uprightProps = [];
     for (let i = 0; i < this.activeProps.length; i++) {
       const p = this.activeProps[i];
       if (p.fall > 0 || p.dead) continue;
-      this.drawProp(p, 1, 1);
+      if (p.size <= 10) {
+        this.drawProp(p, 1, 1);
+      } else {
+        uprightProps.push(p);
+      }
     }
 
-    // 3. Draw Rivals (with Aggressive Threat Auras & Telegraph Warning Lasers)
+    // 3. Draw Rivals (with Threat Auras & Inked Dash Warning)
     for (const rv of this.rivals) {
       if (rv.dead) continue;
       const isThreat = rv.r > h.r + 10;
       const isPrey = h.r >= rv.r + 2;
-      const rim = rv.surging ? '#ff0054' : isThreat ? '#ff0054' : isPrey ? '#00f5d4' : '#ffd166';
+      const rim = rv.surging ? '#ef4444' : isThreat ? '#ef4444' : isPrey ? '#22c55e' : '#facc15';
 
-      // Red Targeting Telegraph Laser Line when predator is locking on for a surge lunge!
       if (rv.telegraphT > 0) {
         ctx.save();
-        ctx.strokeStyle = '#ff0054';
-        ctx.lineWidth = Math.max(2, 3.5 / sc);
+        ctx.strokeStyle = '#ef4444';
+        ctx.lineWidth = Math.max(2.5, 4.0 / sc);
         ctx.setLineDash([12 / sc, 8 / sc]);
         ctx.beginPath();
         ctx.moveTo(rv.x, rv.y);
@@ -1271,168 +1422,297 @@ export class VoidEater extends Game {
       this.drawHole(rv, rim, rv.color, rv.name, false, isThreat);
     }
 
-    // 4. Draw Player Hole with Captain Jellybean in UFO
-    this.drawHole(h, '#25e6ff', '#25e6ff', 'YOU', true, false);
+    // 4. Draw Hero Weebl Emerald-Gold Vortex Pit + Crowned Green Jellybean Mascot
+    const rimThreat = this.rimThreatPull > 0.12;
+    this.drawHole(h, rimThreat ? '#ef4444' : (this.boosting ? '#f97316' : '#22c55e'), '#22c55e', 'YOU', true, rimThreat);
+
+    // 5. Draw 2.5D Upright Props Back-to-Front by Ground Y (fade towering roofs blocking Hero)
+    uprightProps.sort((a, b) => a.y - b.y);
+    for (let i = 0; i < uprightProps.length; i++) {
+      const p = uprightProps[i];
+      let a = 1;
+      if (p.size >= 42 && p.y > h.y - 12 && p.y - p.size * 2.1 < h.y + h.r && Math.abs(p.x - h.x) < p.size * 1.15) {
+        a = 0.28;
+      }
+      this.drawProp(p, a, 1);
+    }
 
     this.fx.render(ctx, sc);
     ctx.restore();
 
-    // 5. Draw Danger Screen Vignette if hunted
+    // 6. Clean Screen-Edge Warning Pulse + Chevrons & Minimal Weebl Comic HUD Chrome
     if (this.dangerIntensity > 0.05) {
       this.drawDangerVignette(ctx, W, H);
     }
 
     this.drawRivalIndicators(ctx, ox, oy, sc, W, H);
-    this.drawLeaderboard(ctx, W, H);
-    this.drawRadar(ctx, W, H);
     this.drawDistrictHUD(ctx, W, H);
+    this.drawRadar(ctx, W, H);
     this.drawBoostButton(ctx, W, H);
 
-    // 7. Apex Invulnerability & Victory Countdown Pill
+    // 7. Cosmic Singularity Invulnerability Crown Ribbon (Cleanly clear of top HUD!)
     if (this.isMaxSize()) {
       ctx.save();
-      const bannerW = 296;
-      const bannerH = 40;
+      const bannerW = 288;
+      const bannerH = 34;
       const bannerX = W / 2 - bannerW / 2;
-      const bannerY = 82;
-
-      ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
-      ctx.strokeStyle = '#ffd166';
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      ctx.roundRect(bannerX, bannerY, bannerW, bannerH, 10);
-      ctx.fill();
-      ctx.stroke();
-
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.font = '900 13px Outfit, system-ui, sans-serif';
-      ctx.fillStyle = '#ffd166';
-      if (this.victoryTimer > 0) {
-        ctx.fillText(`👑 APEX VICTORY IN ${Math.max(1, Math.ceil(this.victoryTimer))}s · [TAP TO WIN]`, W / 2, bannerY + bannerH / 2);
-      } else {
-        ctx.fillText('👑 APEX SINGULARITY (INVULNERABLE) 👑', W / 2, bannerY + bannerH / 2);
-      }
+      const bannerY = 144;
+      drawComicPanel(ctx, bannerX, bannerY, bannerW, bannerH, 12, '#fde047', { lineWidth: 2.8, shadowDy: 3 });
+      const bannerTxt = this.victoryTimer > 0
+        ? `👑 VICTORY IN ${Math.max(1, Math.ceil(this.victoryTimer))}s · TAP!`
+        : '👑 APEX SINGULARITY · INVINCIBLE!';
+      drawComicText(ctx, bannerTxt, W / 2, bannerY + bannerH / 2, '900 12px "Fredoka", sans-serif', '#ffffff', { strokeWidth: 3.4 });
       ctx.restore();
     }
   }
 
-  /* --------------------------------------------------- Live Top 5 Competitor Leaderboard */
-  drawLeaderboard(ctx, W, H) {
-    const competitors = [
-      { name: 'YOU', r: this.hole.r, isPlayer: true, col: '#25e6ff', boss: false },
-      ...this.rivals.filter(r => !r.dead).map(r => ({
-        name: r.name,
-        r: r.r,
-        isPlayer: false,
-        col: r.color,
-        boss: r.boss,
-      }))
-    ];
-    competitors.sort((a, b) => b.r - a.r);
+  /* --------------------------------------------------- Danger Edge Vignette (No Blocking Center Bar) */
+  drawDangerVignette(ctx, W, H) {
+    const pulse = 0.6 + Math.sin(this.time * 9) * 0.4;
+    const alpha = this.dangerIntensity * 0.36 * pulse;
+    const g = ctx.createRadialGradient(W / 2, H / 2, W * 0.42, W / 2, H / 2, W * 0.74);
+    g.addColorStop(0, 'rgba(239, 68, 68, 0)');
+    g.addColorStop(1, `rgba(239, 68, 68, ${alpha.toFixed(2)})`);
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, W, H);
+  }
 
-    const playerRank = competitors.findIndex(c => c.isPlayer) + 1;
-    const top5 = competitors.slice(0, 5);
-    const playerInTop5 = playerRank <= 5;
-
-    const lx = 12;
-    const ly = 118;
-    const lw = 158;
-    const lh = playerInTop5 ? 136 : 158;
+  drawRadar(ctx, W, H) {
+    const pad = 12;
+    const size = 66;
+    const rx = W - size - pad;
+    const ry = 98;
 
     ctx.save();
-    // Glassmorphism Card Background
-    const g = ctx.createLinearGradient(lx, ly, lx + lw, ly + lh);
-    g.addColorStop(0, 'rgba(12, 16, 32, 0.92)');
-    g.addColorStop(1, 'rgba(20, 26, 48, 0.86)');
-    ctx.fillStyle = g;
-    this.rr(lx, ly, lw, lh, 10);
-    ctx.fill();
+    drawComicPanel(ctx, rx, ry, size, size, 11, '#2563eb', { lineWidth: 3, shadowDx: 2, shadowDy: 3.5, glossTop: false });
 
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.16)';
-    ctx.lineWidth = 1;
-    ctx.stroke();
+    // Inner bright Weebl Toy City district map inset
+    ctx.save();
+    ctx.beginPath();
+    ctx.roundRect(rx + 4, ry + 4, size - 8, size - 8, 7);
+    ctx.clip();
 
-    // Header: 👑 TOP 5 VOIDS
-    ctx.fillStyle = '#ffd166';
-    ctx.font = '900 11px Outfit, sans-serif';
-    ctx.textAlign = 'left';
-    ctx.fillText('👑 TOP 5 VOIDS', lx + 10, ly + 18);
+    const innerX = rx + 4;
+    const innerY = ry + 4;
+    const innerS = size - 8;
+    ctx.fillStyle = '#4ade80';
+    ctx.fillRect(innerX, innerY, innerS, innerS);
 
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.4)';
-    ctx.font = '700 9px Outfit, sans-serif';
-    ctx.textAlign = 'right';
-    ctx.fillText('SIZE', lx + lw - 10, ly + 18);
+    // West Mersey Harbor & Docks water strip
+    ctx.fillStyle = '#22d3ee';
+    ctx.fillRect(innerX, innerY, innerS * 0.14, innerS);
+    ctx.fillStyle = '#fde68a';
+    ctx.fillRect(innerX + innerS * 0.14, innerY, innerS * 0.08, innerS);
 
-    // Top 5 Rows
-    const medals = ['🥇', '🥈', '🥉', '4.', '5.'];
-    top5.forEach((c, idx) => {
-      const rowY = ly + 36 + idx * 19;
-
-      // Player highlight pill
-      if (c.isPlayer) {
-        ctx.fillStyle = 'rgba(37, 230, 255, 0.22)';
-        this.rr(lx + 6, rowY - 12, lw - 12, 16, 5);
-        ctx.fill();
-        ctx.strokeStyle = 'rgba(37, 230, 255, 0.55)';
-        ctx.lineWidth = 1;
-        ctx.stroke();
-      }
-
-      // Medal / Rank
-      ctx.fillStyle = idx === 0 ? '#ffd166' : idx === 1 ? '#e0e1dd' : idx === 2 ? '#cd7f32' : 'rgba(255,255,255,0.6)';
-      ctx.font = '800 10px Outfit, sans-serif';
-      ctx.textAlign = 'left';
-      ctx.fillText(medals[idx], lx + 8, rowY);
-
-      // Name
-      ctx.fillStyle = c.isPlayer ? '#25e6ff' : c.boss ? '#ffd166' : '#ffffff';
-      ctx.font = c.isPlayer ? '900 10px Outfit, sans-serif' : '700 10px Outfit, sans-serif';
-      const cleanName = c.name.length > 10 ? c.name.slice(0, 9) + '…' : c.name;
-      ctx.fillText(cleanName, lx + 28, rowY);
-
-      // Radius / Size
-      ctx.fillStyle = c.isPlayer ? '#25e6ff' : 'rgba(255,255,255,0.85)';
-      ctx.font = '800 10px Outfit, sans-serif';
-      ctx.textAlign = 'right';
-      ctx.fillText(`${Math.round(c.r)}`, lx + lw - 10, rowY);
-    });
-
-    // If player is outside top 5, render rank divider + player position
-    if (!playerInTop5) {
-      const pRowY = ly + lh - 12;
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.15)';
-      ctx.setLineDash([4, 4]);
+    // Crisp city road grid lines
+    ctx.strokeStyle = '#334155';
+    ctx.lineWidth = 1.6;
+    for (const f of [0.25, 0.5, 0.75]) {
       ctx.beginPath();
-      ctx.moveTo(lx + 8, pRowY - 15);
-      ctx.lineTo(lx + lw - 8, pRowY - 15);
+      ctx.moveTo(innerX, innerY + innerS * f);
+      ctx.lineTo(innerX + innerS, innerY + innerS * f);
+      ctx.moveTo(innerX + innerS * f, innerY);
+      ctx.lineTo(innerX + innerS * f, innerY + innerS);
       ctx.stroke();
-      ctx.setLineDash([]);
-
-      ctx.fillStyle = 'rgba(37, 230, 255, 0.18)';
-      this.rr(lx + 6, pRowY - 12, lw - 12, 16, 5);
-      ctx.fill();
-
-      ctx.fillStyle = '#25e6ff';
-      ctx.font = '900 10px Outfit, sans-serif';
-      ctx.textAlign = 'left';
-      ctx.fillText(`⭐ #${playerRank} YOU`, lx + 10, pRowY);
-
-      ctx.textAlign = 'right';
-      ctx.fillText(`${Math.round(this.hole.r)}`, lx + lw - 10, pRowY);
     }
 
+    const scale = innerS / WORLD;
+    let maxR = this.hole.r;
+    let leaderObj = this.hole;
+    for (const rv of this.rivals) {
+      if (!rv.dead && rv.r > maxR) {
+        maxR = rv.r;
+        leaderObj = rv;
+      }
+    }
+
+    for (const rv of this.rivals) {
+      if (rv.dead) continue;
+      const x = innerX + rv.x * scale;
+      const y = innerY + rv.y * scale;
+      const isThreat = rv.r > this.hole.r + 10;
+      ctx.fillStyle = rv.boss ? '#facc15' : isThreat ? '#ef4444' : '#38bdf8';
+      ctx.strokeStyle = '#000000';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.arc(x, y, Math.max(1.8, rv.r * scale * 1.4), 0, TAU);
+      ctx.fill();
+      ctx.stroke();
+    }
+
+    // Leader Crown Beacon
+    if (leaderObj && leaderObj !== this.hole) {
+      const lx = innerX + leaderObj.x * scale;
+      const ly = innerY + leaderObj.y * scale;
+      ctx.fillStyle = '#facc15';
+      ctx.strokeStyle = '#000000';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.arc(lx, ly, 3.2, 0, TAU);
+      ctx.fill();
+      ctx.stroke();
+    }
+
+    // Player Hero Green Crown Beacon
+    const px = clamp(innerX + this.hole.x * scale, innerX + 5, innerX + innerS - 5);
+    const py = clamp(innerY + this.hole.y * scale, innerY + 5, innerY + innerS - 5);
+    ctx.fillStyle = '#22c55e';
+    ctx.strokeStyle = '#000000';
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.arc(px, py, Math.max(4.0, this.hole.r * scale * 2), 0, TAU);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#facc15';
+    ctx.beginPath();
+    ctx.moveTo(px - 4, py - 4);
+    ctx.lineTo(px - 4.5, py - 9);
+    ctx.lineTo(px - 1.5, py - 6.5);
+    ctx.lineTo(px, py - 9.5);
+    ctx.lineTo(px + 1.5, py - 6.5);
+    ctx.lineTo(px + 4.5, py - 9);
+    ctx.lineTo(px + 4, py - 4);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
     ctx.restore();
   }
 
-  /* --------------------------------------------------- Liverpool Bird's Eye Map Drawing */
+  getPlayerRank() {
+    let rank = 1;
+    const hr = this.hole.r;
+    for (let i = 0; i < this.rivals.length; i++) {
+      const rv = this.rivals[i];
+      if (!rv.dead && rv.r > hr) rank++;
+    }
+    return rank;
+  }
+
+  drawDistrictHUD(ctx, W) {
+    const t = this.getTier();
+    const nextTier = TIERS.find((x) => x.level === t.level + 1);
+    const prevReq = t.req;
+    const nextReq = nextTier ? nextTier.req : 1000;
+    const progress = nextTier ? clamp((this.hole.r - prevReq) / Math.max(1, nextReq - prevReq), 0, 1) : 1;
+    const rank = this.getPlayerRank();
+
+    ctx.save();
+    const pillW = 248;
+    const pillH = 34;
+    const px = 12;
+    const py = 98;
+    drawComicPanel(ctx, px, py, pillW, pillH, 16, '#ffffff', { lineWidth: 3, shadowDx: 2, shadowDy: 3.5, glossTop: false });
+
+    // Emerald-to-Gold Tier Progress Bar
+    const barX = px + 6;
+    const barY = py + 6;
+    const barW = 186;
+    const barH = 22;
+    ctx.fillStyle = '#0f172a';
+    ctx.strokeStyle = '#000000';
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.roundRect(barX, barY, barW, barH, 10);
+    ctx.fill();
+    ctx.stroke();
+
+    const fillW = Math.max(18, Math.round(barW * progress));
+    ctx.save();
+    ctx.beginPath();
+    ctx.roundRect(barX + 1.5, barY + 1.5, barW - 3, barH - 3, 8.5);
+    ctx.clip();
+    const bgGrad = ctx.createLinearGradient(barX, barY, barX + barW, barY);
+    bgGrad.addColorStop(0, '#10b981');
+    bgGrad.addColorStop(0.65, '#22c55e');
+    bgGrad.addColorStop(1, '#facc15');
+    ctx.fillStyle = bgGrad;
+    ctx.fillRect(barX, barY, fillW, barH);
+    ctx.fillStyle = 'rgba(255,255,255,0.28)';
+    ctx.fillRect(barX, barY + 1, fillW, 6);
+    ctx.restore();
+
+    drawComicText(
+      ctx,
+      `TIER ${t.level} · SIZE ${Math.round(this.hole.r)}`,
+      barX + barW / 2,
+      barY + barH / 2 + 0.5,
+      '900 11.5px "Fredoka", sans-serif',
+      '#ffffff',
+      { strokeWidth: 3.2 },
+    );
+
+    // Compact Gold Crown Rank Chip on right of HUD pill
+    const chipX = barX + barW + 5;
+    const chipW = 45;
+    drawComicPanel(ctx, chipX, barY, chipW, barH, 8, rank === 1 ? '#fde047' : '#facc15', { lineWidth: 2.2, shadowDx: 0, shadowDy: 0 });
+    drawComicText(
+      ctx,
+      `👑#${rank}`,
+      chipX + chipW / 2,
+      barY + barH / 2 + 0.5,
+      '900 10.5px "Fredoka", sans-serif',
+      '#000000',
+      { stroke: '#ffffff', strokeWidth: 0 },
+    );
+    ctx.restore();
+  }
+
+  drawRivalIndicators(ctx, ox, oy, sc, W, H) {
+    const h = this.hole;
+    for (const rv of this.rivals) {
+      if (rv.dead) continue;
+      const sx = ox + (rv.x - h.x) * sc;
+      const sy = oy + (rv.y - h.y) * sc;
+      const m = 24;
+      if (sx > m && sx < W - m && sy > 136 && sy < H - 80) continue;
+      const worldDist = Math.hypot(rv.x - h.x, rv.y - h.y);
+      if (worldDist > 2600) continue;
+
+      const px = clamp(sx, m, W - m);
+      const py = clamp(sy, 144, H - 86);
+      const ang = Math.atan2(sy - py, sx - px);
+      const isThreat = rv.r > h.r + 10;
+      const isPrey = h.r >= rv.r + 2;
+      if (!isThreat && !rv.boss && worldDist > 1600) continue;
+      const col = rv.boss ? '#facc15' : isThreat ? '#ef4444' : isPrey ? '#22c55e' : '#facc15';
+
+      ctx.save();
+      ctx.translate(px, py);
+      ctx.rotate(ang);
+      ctx.fillStyle = col;
+      ctx.strokeStyle = '#000000';
+      ctx.lineWidth = 3;
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      ctx.moveTo(15, 0);
+      ctx.lineTo(-9, -10);
+      ctx.lineTo(-4, 0);
+      ctx.lineTo(-9, 10);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+
+      if (isThreat && worldDist < 950) {
+        const distM = Math.max(1, Math.round(worldDist / 25));
+        drawComicText(ctx, `${distM}m`, px, py + 17, '900 9.5px "Fredoka", sans-serif', '#fca5a5', { strokeWidth: 3 });
+      }
+    }
+  }
+
+  rr(x, y, w, h, r) {
+    traceRoundRect(this.ctx, x, y, w, h, r);
+  }
+
+  /* --------------------------------------------------- Bright Weebl Toy City Streets & Districts */
   drawCityMap(ctx, h, halfW, halfT, halfB) {
     const minX = Math.max(0, h.x - halfW);
     const maxX = Math.min(WORLD, h.x + halfW);
     const minY = Math.max(0, h.y - halfT);
     const maxY = Math.min(WORLD, h.y + halfB);
 
-    ctx.fillStyle = '#0c1020';
+    ctx.fillStyle = '#475569';
     ctx.fillRect(minX, minY, maxX - minX, maxY - minY);
 
     const startGX = Math.floor(minX / CHUNK_SIZE);
@@ -1446,70 +1726,100 @@ export class VoidEater extends Game {
         const by = gy * CHUNK_SIZE;
         const dist = this.getDistrictInfo(bx + CHUNK_SIZE / 2, by + CHUNK_SIZE / 2);
 
-        // Performance LOD: When zoomed out, draw sleek stylized block districts
-        if (this.zoom < 0.35) {
-          ctx.fillStyle = dist.turf;
+        // Performance LOD when hugely zoomed out
+        if (this.zoom < 0.32) {
+          ctx.fillStyle = '#475569';
           ctx.fillRect(bx, by, CHUNK_SIZE, CHUNK_SIZE);
-          ctx.fillStyle = dist.street;
-          ctx.fillRect(bx, by, CHUNK_SIZE, 60);
-          ctx.fillRect(bx, by, 60, CHUNK_SIZE);
+          ctx.fillStyle = dist.turf;
+          ctx.fillRect(bx + 70, by + 70, CHUNK_SIZE - 90, CHUNK_SIZE - 90);
+          ctx.strokeStyle = '#000000';
+          ctx.lineWidth = 6;
+          ctx.strokeRect(bx + 70, by + 70, CHUNK_SIZE - 90, CHUNK_SIZE - 90);
           continue;
         }
 
-        // 1. THE RIVER MERSEY & ENCLOSED DOCK BASINS (West: bx < 2400)
+        // 1. RIVER MERSEY & ROYAL ALBERT DOCK BASINS (West: bx < 2400)
         if (bx < 2400) {
           if (bx < 800) {
-            ctx.fillStyle = '#081d32';
+            ctx.fillStyle = '#06b6d4';
             ctx.fillRect(bx, by, CHUNK_SIZE, CHUNK_SIZE);
-            ctx.strokeStyle = 'rgba(0, 245, 212, 0.28)';
-            ctx.lineWidth = 4;
+            ctx.strokeStyle = '#67e8f9';
+            ctx.lineWidth = 5;
+            ctx.lineCap = 'round';
             for (let w = 0; w < 4; w++) {
-              const wy = by + w * 150 + Math.sin(this.time * 2.2 + w * 1.5) * 20;
+              const wy = by + w * 150 + Math.sin(this.time * 2.2 + w * 1.5) * 16;
               ctx.beginPath();
               ctx.moveTo(bx + 30, wy);
-              ctx.bezierCurveTo(bx + 180, wy - 30, bx + 360, wy + 30, bx + 570, wy);
+              ctx.bezierCurveTo(bx + 180, wy - 26, bx + 360, wy + 26, bx + 570, wy);
+              ctx.stroke();
+            }
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 3;
+            for (let w = 0; w < 2; w++) {
+              const wy = by + 80 + w * 280 + Math.cos(this.time * 2 + w) * 12;
+              ctx.beginPath();
+              ctx.moveTo(bx + 120, wy);
+              ctx.quadraticCurveTo(bx + 240, wy - 14, bx + 340, wy);
               ctx.stroke();
             }
             continue;
           }
 
-          // Royal Albert Dock Rectangular Basin Quayside
-          ctx.fillStyle = '#262430';
+          // Sandstone Quay Deck + Crisp Turquoise Harbor Basin
+          ctx.fillStyle = '#fef3c7';
           ctx.fillRect(bx, by, CHUNK_SIZE, CHUNK_SIZE);
 
-          ctx.fillStyle = '#0a2338';
-          this.rr(bx + 80, by + 80, CHUNK_SIZE - 160, CHUNK_SIZE - 160, 16);
+          ctx.fillStyle = '#0ea5e9';
+          this.rr(bx + 84, by + 84, CHUNK_SIZE - 168, CHUNK_SIZE - 168, 18);
           ctx.fill();
-
-          ctx.strokeStyle = '#4a5568';
-          ctx.lineWidth = 6;
-          this.rr(bx + 80, by + 80, CHUNK_SIZE - 160, CHUNK_SIZE - 160, 16);
+          ctx.strokeStyle = '#000000';
+          ctx.lineWidth = 4;
           ctx.stroke();
 
-          ctx.fillStyle = '#4a3728';
-          ctx.fillRect(bx + 20, by + 20, CHUNK_SIZE - 40, 50);
-          ctx.fillRect(bx + 20, by + CHUNK_SIZE - 70, CHUNK_SIZE - 40, 50);
+          ctx.strokeStyle = '#bae6fd';
+          ctx.lineWidth = 4;
+          ctx.beginPath();
+          ctx.moveTo(bx + 140, by + 220); ctx.lineTo(bx + 260, by + 220);
+          ctx.moveTo(bx + 320, by + 380); ctx.lineTo(bx + 450, by + 380);
+          ctx.stroke();
+
+          // Timber boardwalk piers along basin edges
+          ctx.fillStyle = '#d97706';
+          ctx.strokeStyle = '#000000';
+          ctx.lineWidth = 3;
+          ctx.fillRect(bx + 20, by + 20, CHUNK_SIZE - 40, 44);
+          ctx.strokeRect(bx + 20, by + 20, CHUNK_SIZE - 40, 44);
+          ctx.fillRect(bx + 20, by + CHUNK_SIZE - 64, CHUNK_SIZE - 40, 44);
+          ctx.strokeRect(bx + 20, by + CHUNK_SIZE - 64, CHUNK_SIZE - 40, 44);
           continue;
         }
 
-        // 2. THE STRAND MULTI-LANE BOULEVARD (bx: 2400..3600, by < 9000)
+        // 2. THE STRAND GRAND BOULEVARD (bx: 2400..3600, y < 9000)
         if (dist.broadAvenue && (gx % 3 === 0)) {
-          ctx.fillStyle = '#181b28';
+          ctx.fillStyle = '#475569';
           ctx.fillRect(bx, by, CHUNK_SIZE, CHUNK_SIZE);
 
-          ctx.fillStyle = '#12141f';
-          ctx.fillRect(bx + 120, by, CHUNK_SIZE - 240, CHUNK_SIZE);
+          // Lush Cream Esplanade Aprons
+          ctx.fillStyle = '#fef3c7';
+          ctx.fillRect(bx, by, 108, CHUNK_SIZE);
+          ctx.fillRect(bx + CHUNK_SIZE - 108, by, 108, CHUNK_SIZE);
+          ctx.strokeStyle = '#000000';
+          ctx.lineWidth = 3.5;
+          ctx.beginPath();
+          ctx.moveTo(bx + 108, by); ctx.lineTo(bx + 108, by + CHUNK_SIZE);
+          ctx.moveTo(bx + CHUNK_SIZE - 108, by); ctx.lineTo(bx + CHUNK_SIZE - 108, by + CHUNK_SIZE);
+          ctx.stroke();
 
-          ctx.fillStyle = '#1c3628';
-          ctx.fillRect(bx + 285, by, 30, CHUNK_SIZE);
+          // Bright Green Boulevard Center Median
+          ctx.fillStyle = '#22c55e';
+          ctx.fillRect(bx + 282, by + 18, 36, CHUNK_SIZE - 36);
+          ctx.strokeRect(bx + 282, by + 18, 36, CHUNK_SIZE - 36);
 
-          ctx.fillStyle = 'rgba(255, 209, 102, 0.22)';
-          ctx.fillRect(bx + 130, by, 35, CHUNK_SIZE);
-
-          ctx.strokeStyle = 'rgba(255, 255, 255, 0.35)';
-          ctx.lineWidth = 3;
-          ctx.setLineDash([18, 22]);
-          [bx + 210, bx + 390].forEach((lx) => {
+          // Yellow lane dashes + Crosswalk bars
+          ctx.strokeStyle = '#facc15';
+          ctx.lineWidth = 4;
+          ctx.setLineDash([18, 18]);
+          [bx + 195, bx + 405].forEach((lx) => {
             ctx.beginPath();
             ctx.moveTo(lx, by);
             ctx.lineTo(lx, by + CHUNK_SIZE);
@@ -1517,998 +1827,1229 @@ export class VoidEater extends Game {
           });
           ctx.setLineDash([]);
 
-          ctx.fillStyle = 'rgba(255, 255, 255, 0.4)';
+          ctx.fillStyle = '#ffffff';
           for (let z = 0; z < 14; z++) {
-            ctx.fillRect(bx + 130 + z * 24, by + 120, 14, 45);
+            ctx.fillRect(bx + 130 + z * 24, by + 110, 14, 44);
           }
           continue;
         }
 
-        // 3. FALKNER SQUARE & GEORGIAN GARDEN SQUARES (Georgian Quarter)
+        // 3. FALKNER SQUARE & GEORGIAN GARDEN SQUARES
         if (dist.gardenSquare && (gx % 2 === 1 && gy % 2 === 1)) {
-          ctx.fillStyle = dist.street;
+          ctx.fillStyle = '#475569';
           ctx.fillRect(bx, by, CHUNK_SIZE, CHUNK_SIZE);
 
-          ctx.fillStyle = '#22283a';
+          ctx.fillStyle = '#fef3c7';
           ctx.beginPath();
-          ctx.arc(bx + 300, by + 300, 220, 0, TAU);
+          ctx.arc(bx + 300, by + 300, 224, 0, TAU);
           ctx.fill();
-
-          ctx.fillStyle = '#1b4332';
-          ctx.beginPath();
-          ctx.arc(bx + 300, by + 300, 180, 0, TAU);
-          ctx.fill();
-
-          ctx.strokeStyle = 'rgba(20, 20, 30, 0.8)';
-          ctx.lineWidth = 5;
+          ctx.strokeStyle = '#000000';
+          ctx.lineWidth = 4;
           ctx.stroke();
 
-          ctx.strokeStyle = '#d4a373';
-          ctx.lineWidth = 14;
+          ctx.fillStyle = '#22c55e';
+          ctx.beginPath();
+          ctx.arc(bx + 300, by + 300, 182, 0, TAU);
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.strokeStyle = '#fde68a';
+          ctx.lineWidth = 18;
           ctx.beginPath();
           ctx.moveTo(bx + 170, by + 170); ctx.lineTo(bx + 430, by + 430);
           ctx.moveTo(bx + 430, by + 170); ctx.lineTo(bx + 170, by + 430);
           ctx.stroke();
 
-          ctx.fillStyle = '#40916c';
+          ctx.fillStyle = '#4ade80';
           ctx.beginPath();
-          ctx.arc(bx + 300, by + 300, 50, 0, TAU);
+          ctx.arc(bx + 300, by + 300, 52, 0, TAU);
           ctx.fill();
+          ctx.strokeStyle = '#000000';
+          ctx.lineWidth = 3;
+          ctx.stroke();
           continue;
         }
 
-        // 4. STANLEY PARK CURVED BOATING LAKES (Anfield District)
+        // 4. STANLEY PARK BOATING LAKES
         if (dist.parkLakes && (gx % 2 === 0 && gy % 2 === 1)) {
-          ctx.fillStyle = '#12261f';
+          ctx.fillStyle = '#4ade80';
           ctx.fillRect(bx, by, CHUNK_SIZE, CHUNK_SIZE);
 
-          ctx.fillStyle = '#0d3246';
+          ctx.fillStyle = '#38bdf8';
           ctx.beginPath();
-          ctx.ellipse(bx + 300, by + 300, 240, 160, 0.35, 0, TAU);
+          ctx.ellipse(bx + 300, by + 300, 236, 158, 0.35, 0, TAU);
           ctx.fill();
-
-          ctx.strokeStyle = 'rgba(78, 205, 196, 0.4)';
-          ctx.lineWidth = 5;
+          ctx.strokeStyle = '#000000';
+          ctx.lineWidth = 4;
           ctx.stroke();
 
-          ctx.fillStyle = '#b2533e';
-          this.rr(bx + 260, by + 160, 80, 280, 8);
+          ctx.fillStyle = '#ea580c';
+          this.rr(bx + 260, by + 160, 80, 280, 10);
           ctx.fill();
+          ctx.stroke();
           continue;
         }
 
-        // 5. ST GEORGE'S PLATEAU & NEOCLASSICAL STONE PLAZAS
+        // 5. ST GEORGE'S CIVIC PLATEAU
         if (dist.stonePlaza) {
-          ctx.fillStyle = '#1c1828';
+          ctx.fillStyle = '#475569';
           ctx.fillRect(bx, by, CHUNK_SIZE, CHUNK_SIZE);
 
-          ctx.fillStyle = '#3d3448';
-          this.rr(bx + 60, by + 60, CHUNK_SIZE - 120, CHUNK_SIZE - 120, 18);
+          ctx.fillStyle = '#fef3c7';
+          this.rr(bx + 68, by + 68, CHUNK_SIZE - 136, CHUNK_SIZE - 136, 20);
           ctx.fill();
+          ctx.strokeStyle = '#000000';
+          ctx.lineWidth = 4;
+          ctx.stroke();
 
-          ctx.strokeStyle = 'rgba(255, 255, 255, 0.12)';
+          ctx.strokeStyle = 'rgba(15, 23, 42, 0.16)';
           ctx.lineWidth = 2;
           for (let s = 1; s < 4; s++) {
             ctx.beginPath();
-            ctx.moveTo(bx + 60 + s * 120, by + 60);
-            ctx.lineTo(bx + 60 + s * 120, by + CHUNK_SIZE - 60);
+            ctx.moveTo(bx + 68 + s * 116, by + 68);
+            ctx.lineTo(bx + 68 + s * 116, by + CHUNK_SIZE - 68);
             ctx.stroke();
             ctx.beginPath();
-            ctx.moveTo(bx + 60, by + 60 + s * 120);
-            ctx.lineTo(bx + CHUNK_SIZE - 60, by + 60 + s * 120);
+            ctx.moveTo(bx + 68, by + 68 + s * 116);
+            ctx.lineTo(bx + CHUNK_SIZE - 68, by + 68 + s * 116);
             ctx.stroke();
           }
 
-          ctx.strokeStyle = 'rgba(255, 215, 0, 0.4)';
-          ctx.lineWidth = 4;
+          ctx.strokeStyle = '#f59e0b';
+          ctx.lineWidth = 5;
           ctx.beginPath();
-          ctx.arc(bx + 300, by + 300, 90, 0, TAU);
+          ctx.arc(bx + 300, by + 300, 86, 0, TAU);
           ctx.stroke();
           continue;
         }
 
-        // 6. THE CAVERN QUARTER TIGHT COBBLESTONE ALLEYS
+        // 6. THE CAVERN QUARTER COBBLESTONE ALLEYS
         if (dist.tightAlleys) {
-          ctx.fillStyle = '#181119';
+          ctx.fillStyle = '#94a3b8';
           ctx.fillRect(bx, by, CHUNK_SIZE, CHUNK_SIZE);
 
-          ctx.fillStyle = '#2d1e28';
-          ctx.fillRect(bx, by + 250, CHUNK_SIZE, 100);
-          ctx.fillRect(bx + 250, by, 100, CHUNK_SIZE);
-
-          ctx.strokeStyle = 'rgba(255, 112, 166, 0.18)';
-          ctx.lineWidth = 2;
-          for (let c = 0; c < 12; c++) {
-            ctx.beginPath();
-            ctx.moveTo(bx + c * 50, by + 250);
-            ctx.lineTo(bx + c * 50 + 40, by + 350);
-            ctx.stroke();
-          }
-
-          ctx.strokeStyle = 'rgba(255, 214, 10, 0.4)';
-          ctx.lineWidth = 1.5;
-          ctx.beginPath();
-          ctx.moveTo(bx + 200, by + 250);
-          ctx.quadraticCurveTo(bx + 300, by + 280, bx + 400, by + 250);
+          ctx.fillStyle = '#fed7aa';
+          this.rr(bx + 54, by + 54, CHUNK_SIZE - 108, CHUNK_SIZE - 108, 16);
+          ctx.fill();
+          ctx.strokeStyle = '#000000';
+          ctx.lineWidth = 3.5;
           ctx.stroke();
+
+          ctx.fillStyle = '#fb923c';
+          ctx.fillRect(bx, by + 258, CHUNK_SIZE, 84);
+          ctx.fillRect(bx + 258, by, 84, CHUNK_SIZE);
+          ctx.strokeStyle = '#000000';
+          ctx.lineWidth = 2.5;
+          ctx.strokeRect(bx, by + 258, CHUNK_SIZE, 84);
           continue;
         }
 
-        // 7. DIAGONAL RADIAL BOULEVARDS & TRIANGULAR CIVIC PLAZAS (Default Commercial)
-        ctx.fillStyle = dist.street;
-        ctx.fillRect(bx, by, CHUNK_SIZE, 80);
-        ctx.fillRect(bx, by, 80, CHUNK_SIZE);
+        // 7. SIGNATURE WEEBL DAYLIGHT STREETS, CROSSWALKS, CREAM SIDEWALKS & PARK BLOCKS
+        ctx.fillStyle = '#475569';
+        ctx.fillRect(bx, by, CHUNK_SIZE, CHUNK_SIZE);
 
-        ctx.fillStyle = '#22283e';
-        ctx.fillRect(bx + 80, by + 80, CHUNK_SIZE - 80, 40);
-        ctx.fillRect(bx + 80, by + 80, 40, CHUNK_SIZE - 80);
+        // White zebra crosswalk bars at every intersection
+        ctx.fillStyle = '#ffffff';
+        for (let z = 0; z < 4; z++) {
+          ctx.fillRect(bx + 104 + z * 18, by + 16, 10, 56);
+          ctx.fillRect(bx + 16, by + 104 + z * 18, 56, 10);
+        }
 
-        if ((gx + gy) % 4 === 0) {
-          ctx.fillStyle = dist.street;
-          ctx.beginPath();
-          ctx.moveTo(bx + 80, by + CHUNK_SIZE);
-          ctx.lineTo(bx + CHUNK_SIZE, by + 80);
-          ctx.lineTo(bx + CHUNK_SIZE, by + 190);
-          ctx.lineTo(bx + 190, by + CHUNK_SIZE);
-          ctx.closePath();
+        // Sunny yellow center lane dashes
+        ctx.strokeStyle = '#facc15';
+        ctx.lineWidth = 4;
+        ctx.setLineDash([18, 18]);
+        ctx.beginPath();
+        ctx.moveTo(bx + 185, by + 44); ctx.lineTo(bx + CHUNK_SIZE - 16, by + 44);
+        ctx.moveTo(bx + 44, by + 185); ctx.lineTo(bx + 44, by + CHUNK_SIZE - 16);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // Raised Beveled Warm Cream Sidewalk Curb Platform
+        ctx.fillStyle = '#cbd5e1';
+        this.rr(bx + 88, by + 94, CHUNK_SIZE - 104, CHUNK_SIZE - 104, 20);
+        ctx.fill();
+        ctx.strokeStyle = '#000000';
+        ctx.lineWidth = 3.5;
+        ctx.stroke();
+
+        ctx.fillStyle = '#fef3c7';
+        this.rr(bx + 88, by + 88, CHUNK_SIZE - 104, CHUNK_SIZE - 104, 20);
+        ctx.fill();
+        ctx.strokeStyle = '#000000';
+        ctx.lineWidth = 3.5;
+        ctx.stroke();
+
+        // Inner Lush Emerald Park Turf (or Sunny Courtyard Block)
+        const isParkBlock = dist.starterCore || ((gx + gy) % 3 === 0);
+        if (isParkBlock) {
+          ctx.fillStyle = '#22c55e';
+          this.rr(bx + 138, by + 138, CHUNK_SIZE - 204, CHUNK_SIZE - 204, 16);
           ctx.fill();
+          ctx.strokeStyle = '#000000';
+          ctx.lineWidth = 3;
+          ctx.stroke();
 
-          ctx.fillStyle = dist.turf;
-          ctx.beginPath();
-          ctx.moveTo(bx + 140, by + 140);
-          ctx.lineTo(bx + CHUNK_SIZE - 140, by + 140);
-          ctx.lineTo(bx + 140, by + CHUNK_SIZE - 140);
-          ctx.closePath();
+          ctx.fillStyle = '#4ade80';
+          this.rr(bx + 158, by + 158, CHUNK_SIZE - 244, CHUNK_SIZE - 244, 12);
           ctx.fill();
         } else {
           ctx.fillStyle = dist.turf;
-          this.rr(bx + 125, by + 125, CHUNK_SIZE - 145, CHUNK_SIZE - 145, 18);
+          this.rr(bx + 138, by + 138, CHUNK_SIZE - 204, CHUNK_SIZE - 204, 16);
           ctx.fill();
-
-          ctx.strokeStyle = 'rgba(255, 255, 255, 0.28)';
-          ctx.lineWidth = 3.5;
-          ctx.setLineDash([16, 20]);
-          ctx.beginPath();
-          ctx.moveTo(bx + 80, by + 40); ctx.lineTo(bx + CHUNK_SIZE, by + 40);
-          ctx.moveTo(bx + 40, by + 80); ctx.lineTo(bx + 40, by + CHUNK_SIZE);
+          ctx.strokeStyle = '#000000';
+          ctx.lineWidth = 2.8;
           ctx.stroke();
-          ctx.setLineDash([]);
         }
       }
     }
 
-    // Outer Boundary Ring
-    ctx.strokeStyle = '#25e6ff';
+    // Bold Map Boundary Rim
+    ctx.strokeStyle = '#000000';
     ctx.lineWidth = 14 / this.zoom;
     ctx.strokeRect(0, 0, WORLD, WORLD);
   }
 
-  /* --------------------------------------------------- Danger Screen Vignette & Warning */
-  drawDangerVignette(ctx, W, H) {
-    const pulse = 0.6 + Math.sin(this.time * 9) * 0.4;
-    const alpha = this.dangerIntensity * 0.45 * pulse;
+  /* --------------------------------------------------- Ambient Weebl Trams & Mersey Boats */
+  drawAmbientTrams(ctx, h, halfW, halfT, halfB) {
+    if (this.zoom < 0.3) return;
+    const minY = h.y - halfT;
+    const maxY = h.y + halfB;
+    const minX = h.x - halfW;
+    const maxX = h.x + halfW;
 
-    const g = ctx.createRadialGradient(W / 2, H / 2, W * 0.35, W / 2, H / 2, W * 0.72);
-    g.addColorStop(0, 'rgba(255, 0, 84, 0)');
-    g.addColorStop(1, `rgba(255, 0, 84, ${alpha.toFixed(2)})`);
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, W, H);
+    for (let track = 1; track < CHUNKS_ACROSS; track += 3) {
+      const ty = track * CHUNK_SIZE + 44;
+      if (ty < minY - 60 || ty > maxY + 60) continue;
 
-    if (this.closestHunter) {
-      const h = this.hole;
-      const hunter = this.closestHunter;
-      const distM = Math.round(Math.hypot(hunter.x - h.x, hunter.y - h.y) / 25);
-
-      ctx.save();
-      ctx.fillStyle = 'rgba(255, 0, 84, 0.88)';
-      this.rr(W / 2 - 125, 134, 250, 32, 16);
-      ctx.fill();
-      ctx.strokeStyle = '#fff';
-      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = '#94a3b8';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(Math.max(2400, minX), ty - 7);
+      ctx.lineTo(Math.min(WORLD, maxX), ty - 7);
+      ctx.moveTo(Math.max(2400, minX), ty + 7);
+      ctx.lineTo(Math.min(WORLD, maxX), ty + 7);
       ctx.stroke();
 
-      ctx.fillStyle = '#fff';
-      ctx.font = '900 12px Outfit, sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText(`⚠️ HUNTER LOCK: ${hunter.name.toUpperCase()} (${distM}m)!`, W / 2, 155);
-      ctx.restore();
-    }
-  }
+      const dir = (track % 2 === 0) ? 1 : -1;
+      const period = 3600;
+      const offset = ((this.time * 165 * dir + track * 700) % period + period) % period;
+      const startSeg = Math.floor(Math.max(2400, minX) / period) * period;
 
-  drawRadar(ctx, W, H) {
-    const pad = 12;
-    const size = 78;
-    const rx = W - size - pad;
-    const ry = 118;
+      for (let seg = startSeg; seg <= Math.min(WORLD, maxX) + 300; seg += period) {
+        const tx = seg + offset;
+        if (tx < minX - 240 || tx > maxX + 240) continue;
 
-    ctx.save();
-    ctx.fillStyle = 'rgba(8, 12, 28, 0.88)';
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.28)';
-    ctx.lineWidth = 1.5;
-    this.rr(rx, ry, size, size, 12);
-    ctx.fill();
-    ctx.stroke();
+        for (let car = 0; car < 3; car++) {
+          const cx = tx - dir * car * 82;
+          const roofCol = car % 2 === 1 ? '#fef9c3' : '#ef4444';
+          ctx.save();
+          ctx.fillStyle = 'rgba(0, 0, 0, 0.24)';
+          ctx.beginPath();
+          ctx.ellipse(cx + 3, ty + 14, 34, 9, 0, 0, TAU);
+          ctx.fill();
 
-    const scale = size / WORLD;
+          ctx.fillStyle = roofCol;
+          ctx.strokeStyle = '#000000';
+          ctx.lineWidth = 2.6;
+          ctx.lineJoin = 'round';
+          ctx.beginPath();
+          ctx.roundRect(cx - 33, ty - 22, 66, 28, 7);
+          ctx.fill();
+          ctx.stroke();
 
-    // Find current #1 leader
-    let maxR = this.hole.r;
-    let leaderObj = this.hole;
-    for (const rv of this.rivals) {
-      if (!rv.dead && rv.r > maxR) {
-        maxR = rv.r;
-        leaderObj = rv;
+          ctx.fillStyle = car % 2 === 1 ? '#ef4444' : '#facc15';
+          ctx.fillRect(cx - 31, ty - 5, 62, 4);
+
+          ctx.fillStyle = '#38bdf8';
+          ctx.strokeStyle = '#000000';
+          ctx.lineWidth = 1.4;
+          for (let w = -23; w <= 17; w += 12) {
+            ctx.beginPath();
+            ctx.roundRect(cx + w, ty - 17, 9, 8, 2);
+            ctx.fill();
+            ctx.stroke();
+          }
+          ctx.restore();
+        }
       }
     }
-
-    // Rivals on radar
-    for (const rv of this.rivals) {
-      if (rv.dead) continue;
-      const x = rx + rv.x * scale;
-      const y = ry + rv.y * scale;
-      const isThreat = rv.r > this.hole.r + 10;
-      ctx.fillStyle = rv.boss ? '#ffbe0b' : isThreat ? '#ff0054' : '#00f5d4';
-      ctx.beginPath();
-      ctx.arc(x, y, Math.max(1.8, rv.r * scale * 1.5), 0, TAU);
-      ctx.fill();
-    }
-
-    // Leader Crown Beacon on radar
-    if (leaderObj) {
-      const lx = rx + leaderObj.x * scale;
-      const ly = ry + leaderObj.y * scale;
-      ctx.fillStyle = '#ffd166';
-      ctx.beginPath();
-      ctx.arc(lx, ly, Math.max(3.5, leaderObj.r * scale * 2.2), 0, TAU);
-      ctx.fill();
-      ctx.font = '10px sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText('👑', lx, ly - 4);
-    }
-
-    // Player beacon on radar
-    const px = rx + this.hole.x * scale;
-    const py = ry + this.hole.y * scale;
-    ctx.fillStyle = '#25e6ff';
-    ctx.shadowColor = '#25e6ff';
-    ctx.shadowBlur = 6;
-    ctx.beginPath();
-    ctx.arc(px, py, Math.max(2.8, this.hole.r * scale * 2), 0, TAU);
-    ctx.fill();
-    ctx.shadowBlur = 0;
-
-    ctx.restore();
   }
 
-  drawDistrictHUD(ctx, W, H) {
-    const t = this.getTier();
-    const dist = this.getDistrictInfo(this.hole.x, this.hole.y);
-
-    ctx.save();
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.95)';
-    ctx.font = '800 13px Outfit, system-ui, sans-serif';
-    ctx.textAlign = 'left';
-    ctx.fillText(dist.name, 14, H - 94);
-
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.65)';
-    ctx.font = '700 12px Outfit, system-ui, sans-serif';
-    ctx.fillText(`SIZE ${Math.round(this.hole.r)}  •  TIER ${t.level}: ${t.name.toUpperCase()} (${t.desc})`, 14, H - 76);
-    ctx.restore();
-  }
-
-  drawRivalIndicators(ctx, ox, oy, sc, W, H) {
-    const h = this.hole;
-    for (const rv of this.rivals) {
-      if (rv.dead) continue;
-      const sx = ox + (rv.x - h.x) * sc;
-      const sy = oy + (rv.y - h.y) * sc;
-      const m = 26;
-      if (sx > m && sx < W - m && sy > 115 && sy < H - 76) continue;
-      if (Math.hypot(rv.x - h.x, rv.y - h.y) > 2800) continue;
-
-      const px = clamp(sx, m, W - m);
-      const py = clamp(sy, 120, H - 84);
-      const ang = Math.atan2(sy - py, sx - px);
-      const isThreat = rv.r > h.r + 10;
-      const isPrey = h.r >= rv.r + 2;
-      const col = rv.boss ? '#ffbe0b' : isThreat ? '#ff0054' : isPrey ? '#00f5d4' : '#ffe066';
-
-      ctx.save();
-      ctx.translate(px, py);
-      ctx.rotate(ang);
-      ctx.fillStyle = col;
-      ctx.beginPath();
-      ctx.moveTo(16, 0);
-      ctx.lineTo(-9, -11);
-      ctx.lineTo(-9, 11);
-      ctx.closePath();
-      ctx.fill();
-      ctx.restore();
-    }
-  }
-
-  rr(x, y, w, h, r) {
-    const ctx = this.ctx;
-    ctx.beginPath();
-    ctx.moveTo(x + r, y);
-    ctx.arcTo(x + w, y, x + w, y + h, r);
-    ctx.arcTo(x + w, y + h, x, y + h, r);
-    ctx.arcTo(x, y + h, x, y, r);
-    ctx.arcTo(x, y, x + w, y, r);
-    ctx.closePath();
-  }
-
+  /* --------------------------------------------------- Crowned Green Hero Vortex Pit & Rival Beans */
   drawHole(hl, rim, mascotCol, label, isPlayer = false, isThreat = false) {
     const ctx = this.ctx;
-    const pulseScale = isPlayer && this.hole.pulse > 0 ? (1 + Math.sin(this.hole.pulse * Math.PI) * 0.18) : 1;
+    const pulseScale = isPlayer && this.hole.pulse > 0 ? (1 + Math.sin(this.hole.pulse * Math.PI) * 0.16) : 1;
     const curR = hl.r * pulseScale;
+    const ry = curR * 0.82;
+    const collarW = Math.max(6, Math.min(24, curR * 0.18));
+    const inkW = clamp(2.8 / Math.max(0.28, this.zoom), 1.8, 12);
 
     if (isThreat) {
-      const ringPulse = 1.1 + Math.sin(this.time * 8) * 0.15;
-      ctx.strokeStyle = 'rgba(255, 0, 84, 0.45)';
-      ctx.lineWidth = Math.max(3, 4 / this.zoom);
+      const ringPulse = 1.15 + Math.sin(this.time * 8) * 0.12;
+      ctx.strokeStyle = 'rgba(239, 68, 68, 0.72)';
+      ctx.lineWidth = inkW * 1.4;
       ctx.beginPath();
-      ctx.arc(hl.x, hl.y, curR * ringPulse, 0, TAU);
+      ctx.ellipse(hl.x, hl.y, curR * ringPulse, ry * ringPulse, 0, 0, TAU);
       ctx.stroke();
     }
 
-    const g = ctx.createRadialGradient(hl.x, hl.y, curR * 0.2, hl.x, hl.y, curR * 1.35);
-    g.addColorStop(0, 'rgba(0,0,0,0.85)');
-    g.addColorStop(0.72, 'rgba(0,0,0,0.55)');
-    g.addColorStop(1, 'rgba(0,0,0,0)');
-    ctx.fillStyle = g;
+    // Crisp outer pavement drop rim
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.28)';
     ctx.beginPath();
-    ctx.arc(hl.x, hl.y, curR * 1.35, 0, TAU);
+    ctx.ellipse(hl.x + collarW * 0.14, hl.y + collarW * 0.28, curR + collarW * 0.68, ry + collarW * 0.65, 0, 0, TAU);
     ctx.fill();
 
-    const g2 = ctx.createRadialGradient(hl.x - curR * 0.25, hl.y - curR * 0.25, curR * 0.08, hl.x, hl.y, curR);
-    g2.addColorStop(0, '#0a0a16');
-    g2.addColorStop(1, '#000000');
-    ctx.fillStyle = g2;
+    // Abyss Pit + Animated Swirling Violet/Indigo Vortex Ripples
+    ctx.fillStyle = '#070312';
     ctx.beginPath();
-    ctx.arc(hl.x, hl.y, curR, 0, TAU);
+    ctx.ellipse(hl.x, hl.y, curR, ry, 0, 0, TAU);
     ctx.fill();
 
     ctx.save();
     ctx.beginPath();
-    ctx.arc(hl.x, hl.y, curR, 0, TAU);
+    ctx.ellipse(hl.x, hl.y, curR, ry, 0, 0, TAU);
     ctx.clip();
+
+    const swirlSpin = this.time * (isPlayer && this.boosting ? 5.2 : 2.6);
+    ctx.strokeStyle = '#312e81';
+    ctx.lineWidth = Math.max(2.5, curR * 0.14);
+    ctx.lineCap = 'round';
+    for (let s = 0; s < 3; s++) {
+      const a0 = swirlSpin + (s * TAU) / 3;
+      ctx.beginPath();
+      ctx.ellipse(hl.x, hl.y + ry * 0.06, curR * (0.78 - s * 0.18), ry * (0.72 - s * 0.16), 0, a0, a0 + Math.PI * 0.9);
+      ctx.stroke();
+    }
+    ctx.fillStyle = '#000000';
+    ctx.beginPath();
+    ctx.ellipse(hl.x, hl.y + ry * 0.08, curR * 0.42, ry * 0.36, 0, 0, TAU);
+    ctx.fill();
+
+    // Tucked-in props tumbling into the crater pit
     for (const p of this.fallingProps) {
       if (p.owner === hl) {
-        this.drawProp(p, 1 - p.fall * 0.8, 1 - p.fall * 0.35);
+        this.drawProp(p, Math.max(0.18, 1 - p.fall * 0.72), Math.max(0, 1 - p.fall * 0.48));
       }
     }
     ctx.restore();
 
-    ctx.lineWidth = Math.max(3.5, 5 / this.zoom);
+    // Bold Weebl-Inked Crater Rim Ring (Emerald + Sunny Gold on Hero!)
+    if (isPlayer && !isThreat) {
+      // Gold inner trim ring
+      ctx.lineWidth = collarW * 0.45 + inkW * 0.6;
+      ctx.strokeStyle = '#facc15';
+      ctx.beginPath();
+      ctx.ellipse(hl.x, hl.y, curR - collarW * 0.18, ry - collarW * 0.16, 0, 0, TAU);
+      ctx.stroke();
+    }
+
+    ctx.lineWidth = collarW;
     ctx.strokeStyle = rim;
-    ctx.shadowColor = rim;
-    ctx.shadowBlur = isThreat ? 24 : 16;
     ctx.beginPath();
-    ctx.arc(hl.x, hl.y, curR, 0, TAU);
+    ctx.ellipse(hl.x, hl.y, curR, ry, 0, 0, TAU);
     ctx.stroke();
-    ctx.shadowBlur = 0;
 
-    const beanSize = Math.max(16, Math.min(48, curR * 0.44));
-    drawBean(ctx, hl.x, hl.y - curR * 0.12, beanSize, {
-      ufo: true,
-      color: mascotCol || (isPlayer ? '#25e6ff' : '#ff4fa3'),
-      bellyColor: isPlayer ? '#ff758f' : '#ffe066',
-      walkT: this.time * 2.8,
-      squash: isPlayer ? this.beanSquash : 1,
-      dir: (hl.vx || 0) < -1 ? -1 : 1,
-      eyes: isThreat ? 'squish' : 'happy',
-      hat: hl.boss ? 'crown' : isPlayer && this.hole.r >= 54 ? 'crown' : null,
-    });
+    // Crisp outer and inner #000000 black ink contour rings
+    ctx.lineWidth = inkW;
+    ctx.strokeStyle = '#000000';
+    ctx.beginPath();
+    ctx.ellipse(hl.x, hl.y, curR + collarW * 0.5, ry + collarW * 0.5, 0, 0, TAU);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.ellipse(hl.x, hl.y, Math.max(4, curR - collarW * 0.5), Math.max(3, ry - collarW * 0.5), 0, 0, TAU);
+    ctx.stroke();
 
-    if (!isPlayer && label) {
-      ctx.fillStyle = isThreat ? '#ff4b5c' : 'rgba(255,255,255,0.88)';
-      ctx.font = `900 ${Math.max(11, Math.round(14 / this.zoom))}px Outfit, system-ui, sans-serif`;
-      ctx.textAlign = 'center';
-      ctx.fillText(label, hl.x, hl.y - hl.r - 8);
+    // Sharp top-left white comic gloss crescent
+    ctx.lineWidth = Math.max(2, collarW * 0.24);
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.ellipse(hl.x, hl.y, curR + collarW * 0.04, ry + collarW * 0.04, 0, Math.PI * 1.08, Math.PI * 1.46);
+    ctx.stroke();
+
+    // Mascot perched at upper pit rim (Hero = Crowned Green Jellybean Star!)
+    const beanSize = clamp(curR * 0.92, 32, 74);
+    const beanY = hl.y - ry * 0.88;
+    const tilt = clamp((hl.vx || 0) * 0.0012, -0.18, 0.18);
+
+    if (isPlayer) {
+      const hop = Math.abs(Math.sin(this.time * (this.boosting ? 9 : 4.2))) * (beanSize * 0.05);
+      const bank = clamp((hl.vx || 0) * 0.0022, -0.35, 0.35);
+      drawHeroCharacter(ctx, hl.x, beanY + beanSize * 0.14 - hop, beanSize * 0.96, {
+        view: 'threeQuarterFront',
+        dir: (hl.vx || 0) < -4 ? -1 : 1,
+        state: isThreat ? 'hurt' : 'pilot',
+        expr: isThreat ? 'panic' : this.boosting ? 'happy' : 'focus',
+        t: this.time * (this.boosting ? 7 : 3.8),
+        lean: bank,
+        lookX: clamp((hl.vx || 0) * 0.008, -0.8, 0.8),
+        squashX: 2 - this.beanSquash,
+        squashY: this.beanSquash,
+      });
+    } else {
+      // Rival Angry Weebl Bean peaking from enemy pit
+      drawWeeblCelBean(ctx, hl.x, beanY + beanSize * 0.12, beanSize * 0.72, {
+        color: hl.boss ? '#ef4444' : (mascotCol || '#f43f5e'),
+        shadeColor: shadeHex(hl.boss ? '#ef4444' : (mascotCol || '#f43f5e'), -0.32),
+        hatId: hl.boss ? 'crown' : null,
+        crownColor: '#facc15',
+        eyes: isThreat || hl.boss ? 'angry' : 'panic',
+        waveT: this.time + hl.x * 0.01,
+        dir: (hl.vx || 0) < -1 ? -1 : 1,
+        legs: false,
+      });
+
+      if (label) {
+        const fontPx = Math.max(10.5, Math.round(13 / Math.max(0.32, this.zoom)));
+        const labelY = beanY - beanSize * 0.95 - fontPx * 0.4;
+        drawComicText(ctx, label, hl.x, labelY, `900 ${fontPx}px "Fredoka", sans-serif`, isThreat ? '#fde047' : '#ffffff', {
+          strokeWidth: Math.max(2.6, fontPx * 0.28),
+        });
+      }
     }
   }
 
-  /* --------------------------------------------------- Prop Drawing Library */
+  /* --------------------------------------------------- Crisp Weebl 2.5D Cel Building Extruder */
+  drawExtrudedBox(w, d, h, topCol, opts = {}) {
+    const ctx = this.ctx;
+    const hw = w * 0.5;
+    const hd = d * 0.5;
+    const zoom = this.zoom;
+    const wallCol = opts.wallCol || shadeHex(topCol, -0.18);
+    const darkWall = opts.darkWall || shadeHex(topCol, -0.36);
+    const trimCol = opts.trimCol || '#fef3c7';
+    const padCol = opts.padCol || shadeHex(topCol, -0.12);
+    const lw = Math.max(1.5, Math.min(3.4, Math.min(w, h) * 0.055));
+
+    // Clean comic diagonal drop shadow
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.24)';
+    ctx.beginPath();
+    ctx.moveTo(hw, -hd);
+    ctx.lineTo(hw + h * 0.3, -hd + h * 0.22);
+    ctx.lineTo(hw + h * 0.3, hd + h * 0.22);
+    ctx.lineTo(-hw + h * 0.16, hd + h * 0.22);
+    ctx.lineTo(-hw, hd);
+    ctx.closePath();
+    ctx.fill();
+
+    // Right 2-tone cel shadow wall strip
+    const sideW = Math.min(w * 0.18, 12);
+    ctx.fillStyle = darkWall;
+    ctx.fillRect(hw - sideW, hd - h, sideW, h);
+
+    // Flat sunlit front facade wall
+    ctx.fillStyle = wallCol;
+    ctx.fillRect(-hw, hd - h, w - sideW, h);
+
+    // Inked vertical corner seam
+    ctx.fillStyle = '#000000';
+    ctx.fillRect(hw - sideW, hd - h, Math.max(1.2, lw * 0.5), h);
+
+    // Crisp #000-outlined comic windows
+    const facadeW = w - sideW;
+    if (h >= 12 && facadeW * zoom > 8) {
+      const floors = opts.floors ?? clamp(Math.floor((h - 8) / 16), 1, 6);
+      const cols = opts.cols ?? clamp(Math.floor((facadeW - 8) / 18), 2, 7);
+      const winW = clamp((facadeW - 10) / (cols * 2.0), 3, 13);
+      const winH = clamp((h - 10) / (floors * 1.75), 3, 14);
+      const stepX = (facadeW - 8) / cols;
+      const stepY = (h - 8) / floors;
+      const warmWin = opts.winCol || '#fde047';
+      const coolWin = opts.winAltCol || '#7dd3fc';
+
+      ctx.strokeStyle = '#000000';
+      ctx.lineWidth = Math.max(0.8, lw * 0.45);
+      for (let r = 0; r < floors; r++) {
+        for (let c = 0; c < cols; c++) {
+          if (opts.door !== false && r === floors - 1 && cols >= 3 && c === Math.floor(cols / 2)) continue;
+          const wx = -hw + 4 + c * stepX + (stepX - winW) * 0.5;
+          const wy = hd - h + 4 + r * stepY + (stepY - winH) * 0.5;
+          ctx.fillStyle = (r + c) % 3 === 0 ? warmWin : coolWin;
+          ctx.beginPath();
+          ctx.roundRect(wx, wy, winW, winH, Math.min(2, winW * 0.2));
+          ctx.fill();
+          ctx.stroke();
+        }
+      }
+    }
+
+    // Thick #000000 outer facade ink outline
+    ctx.strokeStyle = '#000000';
+    ctx.lineWidth = lw;
+    ctx.lineJoin = 'round';
+    ctx.strokeRect(-hw, hd - h, w, h);
+
+    // Doorway & colorful shop awning
+    if (opts.door !== false && w >= 16 && h >= 14) {
+      const dw = Math.min(w * 0.24, 11);
+      const dh = Math.min(h * 0.34, 10);
+      ctx.fillStyle = opts.doorCol || '#475569';
+      ctx.strokeStyle = '#000000';
+      ctx.lineWidth = Math.max(1, lw * 0.6);
+      ctx.beginPath();
+      ctx.roundRect(-dw * 0.5 - sideW * 0.25, hd - dh, dw, dh, 2);
+      ctx.fill();
+      ctx.stroke();
+      if (opts.awningCol) {
+        ctx.fillStyle = opts.awningCol;
+        ctx.beginPath();
+        ctx.roundRect(-dw * 0.85 - sideW * 0.25, hd - dh - 4, dw * 1.7, 5.5, 2);
+        ctx.fill();
+        ctx.stroke();
+      }
+    }
+
+    // Parapet cornice trim + Flat cel roof top
+    ctx.fillStyle = trimCol;
+    ctx.fillRect(-hw - 1, hd - h - 2.5, w + 2, 4);
+    ctx.strokeStyle = '#000000';
+    ctx.lineWidth = lw * 0.7;
+    ctx.strokeRect(-hw - 1, hd - h - 2.5, w + 2, 4);
+
+    const rY = -hd - h;
+    ctx.fillStyle = topCol;
+    this.rr(-hw - 1, rY, w + 2, d, Math.min(6, w * 0.12));
+    ctx.fill();
+
+    // Top-left cel highlight band on roof
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.28)';
+    this.rr(-hw + 1, rY + 1, w - 3, Math.min(5, d * 0.25), 2);
+    ctx.fill();
+
+    ctx.strokeStyle = '#000000';
+    ctx.lineWidth = lw;
+    this.rr(-hw - 1, rY, w + 2, d, Math.min(6, w * 0.12));
+    ctx.stroke();
+
+    const inset = Math.max(2.5, Math.min(w, d) * 0.15);
+    if (w > inset * 2.5 && d > inset * 2.5) {
+      ctx.fillStyle = padCol;
+      this.rr(-hw + inset, rY + inset, w - inset * 2, d - inset * 2, Math.min(4, inset * 0.5));
+      ctx.fill();
+      ctx.strokeStyle = '#000000';
+      ctx.lineWidth = Math.max(0.9, lw * 0.45);
+      ctx.stroke();
+    }
+
+    if (opts.acUnits && w >= 24 && d >= 20) {
+      ctx.fillStyle = '#cbd5e1';
+      ctx.strokeStyle = '#000000';
+      ctx.lineWidth = Math.max(1, lw * 0.5);
+      ctx.fillRect(-hw + inset + 2, rY + inset + 2, w * 0.2, d * 0.2);
+      ctx.strokeRect(-hw + inset + 2, rY + inset + 2, w * 0.2, d * 0.2);
+    }
+  }
+
+  /* --------------------------------------------------- Weebl Cel Prop Drawing Library */
   drawProp(p, alpha, scale) {
     const ctx = this.ctx;
     const s = p.size * scale;
-    // Sub-pixel culling: when zoomed out, skip full path geometry for sub-pixel debris
     if (s * this.zoom < 1.3) {
       ctx.fillStyle = p.col;
       ctx.fillRect(p.x - 1, p.y - 1, 2, 2);
       return;
     }
     const col = p.col;
+    const lw = Math.max(1.2, Math.min(2.8, s * 0.085));
+    const isSpriteIso = p.kind === 'donutShop' || p.kind === 'superlambanana' || p.kind === 'doubleDecker'
+      || p.kind === 'taxi' || p.kind === 'liverBuilding' || p.kind === 'metroCathedral'
+      || p.kind === 'stJellyHall' || p.kind === 'palmHouse';
 
     ctx.save();
     ctx.globalAlpha = alpha;
     ctx.translate(p.x, p.y);
-    ctx.rotate(p.rot);
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
 
-    // Ambient drop shadow
-    ctx.fillStyle = 'rgba(0,0,0,0.32)';
-    ctx.beginPath();
-    ctx.ellipse(s * 0.15, s * 0.22, s * 1.15, s * 0.85, 0, 0, TAU);
-    ctx.fill();
+    // Suction Speed Streaks & Leaning Pull when dragged toward Pit Crater!
+    if (p.sucking && p.fall <= 0 && p.size >= 14) {
+      const ang = p.pullAng || 0;
+      ctx.save();
+      ctx.rotate(ang);
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = Math.max(1.8, lw * 0.9);
+      for (const oy of [-s * 0.45, s * 0.45]) {
+        ctx.beginPath();
+        ctx.moveTo(-s * 1.15, oy);
+        ctx.lineTo(-s * 1.95, oy);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    const isFlatSpin = p.kind === 'car' || p.kind === 'truck' || p.kind === 'sugarDrop' || p.kind === 'sweetWrapper';
+    if (p.fall > 0) {
+      ctx.rotate(p.rot * 0.55);
+    } else if (isFlatSpin) {
+      ctx.rotate(p.rot);
+    }
+
+    // Crisp dark ground shadow (skip on 2.5D sprites & boxes casting their own)
+    if (p.fall <= 0 && !EXTRUDED_PROP_KINDS.has(p.kind) && !isSpriteIso) {
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.22)';
+      ctx.beginPath();
+      ctx.ellipse(s * 0.14, s * 0.28, s * 0.95, s * 0.54, 0, 0, TAU);
+      ctx.fill();
+    }
+
+    const flipVehicle = (p.kind === 'doubleDecker' || p.kind === 'taxi') && Math.cos(p.rot || 0) > 0.1;
 
     switch (p.kind) {
-      case 'sugarDrop':
-        // Shiny little confectionery jellybean drop
+      case 'sugarDrop': {
         ctx.fillStyle = col;
+        ctx.strokeStyle = '#000000';
+        ctx.lineWidth = Math.max(1.1, lw * 0.9);
         ctx.beginPath();
-        ctx.ellipse(0, 0, s * 1.1, s * 0.8, -0.3, 0, TAU);
+        ctx.ellipse(0, -s * 0.1, s * 1.15, s * 0.82, -0.25, 0, TAU);
         ctx.fill();
-        ctx.fillStyle = 'rgba(255, 255, 255, 0.75)';
-        ctx.beginPath();
-        ctx.ellipse(-s * 0.35, -s * 0.3, s * 0.35, s * 0.15, -0.3, 0, TAU);
-        ctx.fill();
-        break;
-
-      case 'sweetWrapper':
-        // Holographic shiny candy wrapper with twisted bowtie ends
-        ctx.fillStyle = '#ff70a6';
-        ctx.beginPath();
-        ctx.moveTo(-s * 1.2, -s * 0.5); ctx.lineTo(-s * 0.5, 0); ctx.lineTo(-s * 1.2, s * 0.5);
-        ctx.closePath(); ctx.fill();
-        ctx.beginPath();
-        ctx.moveTo(s * 1.2, -s * 0.5); ctx.lineTo(s * 0.5, 0); ctx.lineTo(s * 1.2, s * 0.5);
-        ctx.closePath(); ctx.fill();
-        ctx.fillStyle = col;
-        this.rr(-s * 0.6, -s * 0.5, s * 1.2, s, 3); ctx.fill();
+        ctx.stroke();
         ctx.fillStyle = '#ffffff';
-        ctx.fillRect(-s * 0.2, -s * 0.5, s * 0.4, s);
+        ctx.beginPath();
+        ctx.ellipse(-s * 0.36, -s * 0.36, s * 0.36, s * 0.14, -0.35, 0, TAU);
+        ctx.fill();
         break;
+      }
 
-      case 'sodaCan':
-        // Crushed metal fizzy soda can
+      case 'sweetWrapper': {
+        ctx.fillStyle = shadeHex(col, 0.18);
+        ctx.strokeStyle = '#000000';
+        ctx.lineWidth = Math.max(1.1, lw * 0.9);
+        ctx.beginPath();
+        ctx.moveTo(-s * 1.25, -s * 0.52); ctx.lineTo(-s * 0.5, 0); ctx.lineTo(-s * 1.25, s * 0.52);
+        ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(s * 1.25, -s * 0.52); ctx.lineTo(s * 0.5, 0); ctx.lineTo(s * 1.25, s * 0.52);
+        ctx.closePath(); ctx.fill(); ctx.stroke();
         ctx.fillStyle = col;
-        this.rr(-s * 0.7, -s * 1.1, s * 1.4, s * 2.2, 3); ctx.fill();
-        ctx.fillStyle = '#e0e1dd';
-        ctx.beginPath(); ctx.ellipse(0, -s * 1.05, s * 0.6, s * 0.25, 0, 0, TAU); ctx.fill();
-        ctx.fillStyle = '#111';
-        ctx.beginPath(); ctx.arc(0, -s * 1.05, s * 0.15, 0, TAU); ctx.fill();
+        ctx.beginPath(); ctx.roundRect(-s * 0.64, -s * 0.54, s * 1.28, s * 1.08, 3); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(-s * 0.16, -s * 0.48, s * 0.32, s * 0.96);
         break;
+      }
 
-      case 'pigeon':
-        // Quayside Liverpool seagull / pigeon that hops
-        ctx.fillStyle = '#adb5bd';
-        ctx.beginPath(); ctx.ellipse(0, 0, s * 1.1, s * 0.75, 0, 0, TAU); ctx.fill();
-        ctx.fillStyle = '#495057';
-        ctx.beginPath(); ctx.ellipse(-s * 0.1, -s * 0.2, s * 0.6, s * 0.35, 0.4, 0, TAU); ctx.fill();
-        ctx.fillStyle = '#f8f9fa';
-        ctx.beginPath(); ctx.arc(s * 0.7, -s * 0.35, s * 0.4, 0, TAU); ctx.fill();
-        ctx.fillStyle = '#ff9f1c'; // Beak
-        ctx.beginPath(); ctx.moveTo(s * 1.05, -s * 0.35); ctx.lineTo(s * 1.45, -s * 0.35); ctx.lineTo(s * 1.05, -s * 0.15); ctx.closePath(); ctx.fill();
+      case 'sodaCan': {
+        ctx.fillStyle = col;
+        ctx.strokeStyle = '#000000';
+        ctx.lineWidth = Math.max(1.1, lw * 0.9);
+        ctx.beginPath(); ctx.roundRect(-s * 0.7, -s * 1.25, s * 1.4, s * 2.05, 3); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#e2e8f0';
+        ctx.beginPath(); ctx.ellipse(0, -s * 1.15, s * 0.68, s * 0.28, 0, 0, TAU); ctx.fill(); ctx.stroke();
         break;
+      }
+
+      case 'pigeon': {
+        ctx.fillStyle = '#cbd5e1';
+        ctx.strokeStyle = '#000000';
+        ctx.lineWidth = Math.max(1.1, lw * 0.9);
+        ctx.beginPath(); ctx.ellipse(0, 0, s * 1.1, s * 0.74, 0, 0, TAU); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#f8fafc';
+        ctx.beginPath(); ctx.arc(s * 0.68, -s * 0.35, s * 0.42, 0, TAU); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#f97316';
+        ctx.beginPath(); ctx.moveTo(s * 1.05, -s * 0.38); ctx.lineTo(s * 1.46, -s * 0.3); ctx.lineTo(s * 1.05, -s * 0.12); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#000000';
+        ctx.beginPath(); ctx.arc(s * 0.8, -s * 0.42, s * 0.12, 0, TAU); ctx.fill();
+        break;
+      }
 
       case 'flowerPot':
-        // Terracotta planter pot with blooming flowers
-        ctx.fillStyle = '#d97706';
-        this.rr(-s * 0.75, -s * 0.2, s * 1.5, s * 1.2, 2); ctx.fill();
-        ctx.fillStyle = '#059669';
-        ctx.beginPath(); ctx.arc(0, -s * 0.3, s * 0.65, 0, TAU); ctx.fill();
+        ctx.fillStyle = '#ea580c';
+        ctx.strokeStyle = '#000000';
+        ctx.lineWidth = Math.max(1.1, lw * 0.9);
+        ctx.beginPath(); ctx.roundRect(-s * 0.78, -s * 0.3, s * 1.56, s * 1.3, 3); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#22c55e';
+        ctx.beginPath(); ctx.arc(0, -s * 0.58, s * 0.68, 0, TAU); ctx.fill(); ctx.stroke();
         ctx.fillStyle = col;
-        ctx.beginPath(); ctx.arc(0, -s * 0.45, s * 0.35, 0, TAU); ctx.fill();
+        ctx.beginPath(); ctx.arc(0, -s * 0.85, s * 0.38, 0, TAU); ctx.fill(); ctx.stroke();
         break;
 
       case 'coffeeCup':
-        ctx.fillStyle = '#f8f9fa';
-        this.rr(-s * 0.65, -s * 1.0, s * 1.3, s * 2.0, 2); ctx.fill();
-        ctx.fillStyle = '#b45309'; // Kraft sleeve
-        ctx.fillRect(-s * 0.65, -s * 0.3, s * 1.3, s * 0.7);
+        ctx.fillStyle = '#ffffff';
+        ctx.strokeStyle = '#000000';
+        ctx.lineWidth = Math.max(1.1, lw * 0.9);
+        ctx.beginPath(); ctx.roundRect(-s * 0.65, -s * 1.1, s * 1.3, s * 1.95, 3); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#d97706';
+        ctx.fillRect(-s * 0.6, -s * 0.32, s * 1.2, s * 0.68);
+        ctx.fillStyle = '#f8fafc';
+        ctx.beginPath(); ctx.roundRect(-s * 0.76, -s * 1.28, s * 1.52, s * 0.38, 2); ctx.fill(); ctx.stroke();
         break;
 
       case 'streetSign':
-        // Lollipop Street Sign
-        ctx.fillStyle = '#6c757d';
-        ctx.fillRect(-s * 0.1, -s * 0.2, s * 0.2, s * 1.6);
+        ctx.fillStyle = '#94a3b8';
+        ctx.strokeStyle = '#000000';
+        ctx.lineWidth = Math.max(1.1, lw * 0.85);
+        ctx.fillRect(-s * 0.14, -s * 0.8, s * 0.28, s * 1.8);
+        ctx.strokeRect(-s * 0.14, -s * 0.8, s * 0.28, s * 1.8);
         ctx.fillStyle = col;
-        ctx.beginPath(); ctx.arc(0, -s * 0.6, s * 0.75, 0, TAU); ctx.fill();
+        ctx.beginPath(); ctx.arc(0, -s * 1.05, s * 0.84, 0, TAU); ctx.fill(); ctx.stroke();
         ctx.fillStyle = '#ffffff';
-        ctx.beginPath(); ctx.arc(0, -s * 0.6, s * 0.45, 0, TAU); ctx.fill();
+        ctx.beginPath(); ctx.arc(0, -s * 1.05, s * 0.44, 0, TAU); ctx.fill();
         break;
 
       case 'cone':
-        ctx.fillStyle = col;
-        ctx.beginPath(); ctx.arc(0, 0, s, 0, TAU); ctx.fill();
-        ctx.fillStyle = '#fff';
-        ctx.beginPath(); ctx.arc(0, 0, s * 0.55, 0, TAU); ctx.fill();
-        ctx.fillStyle = col;
-        ctx.beginPath(); ctx.arc(0, 0, s * 0.25, 0, TAU); ctx.fill();
+        ctx.fillStyle = '#f97316';
+        ctx.strokeStyle = '#000000';
+        ctx.lineWidth = Math.max(1.1, lw * 0.9);
+        ctx.beginPath(); ctx.roundRect(-s * 0.85, s * 0.18, s * 1.7, s * 0.55, 2.5); ctx.fill(); ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(-s * 0.68, s * 0.3); ctx.lineTo(-s * 0.18, -s * 1.35);
+        ctx.lineTo(s * 0.18, -s * 1.35); ctx.lineTo(s * 0.68, s * 0.3);
+        ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.moveTo(-s * 0.46, -s * 0.25); ctx.lineTo(-s * 0.32, -s * 0.72);
+        ctx.lineTo(s * 0.32, -s * 0.72); ctx.lineTo(s * 0.46, -s * 0.25);
+        ctx.closePath(); ctx.fill();
         break;
 
       case 'hydrant':
-        ctx.fillStyle = col;
-        ctx.beginPath(); ctx.arc(0, 0, s, 0, TAU); ctx.fill();
-        ctx.fillStyle = '#ffe066';
-        ctx.fillRect(-s * 0.35, -s * 0.35, s * 0.7, s * 0.7);
+        ctx.fillStyle = '#ef4444';
+        ctx.strokeStyle = '#000000';
+        ctx.lineWidth = Math.max(1.2, lw * 0.95);
+        ctx.beginPath(); ctx.roundRect(-s * 0.52, -s * 0.95, s * 1.04, s * 1.25, 3); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#cbd5e1';
+        ctx.beginPath(); ctx.roundRect(-s * 0.78, -s * 0.52, s * 1.56, s * 0.34, 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#facc15';
+        ctx.beginPath(); ctx.arc(0, -s * 0.98, s * 0.42, 0, TAU); ctx.fill(); ctx.stroke();
         break;
 
       case 'trash':
-        ctx.fillStyle = col;
-        this.rr(-s, -s * 0.8, s * 2, s * 1.6, s * 0.3); ctx.fill();
+        this.drawExtrudedBox(s * 1.7, s * 1.2, s * 1.1, '#22c55e', { wallCol: '#16a34a', door: false });
         break;
 
       case 'barrel':
-        ctx.fillStyle = col;
-        this.rr(-s * 0.75, -s * 0.9, s * 1.5, s * 1.8, s * 0.35); ctx.fill();
-        ctx.fillStyle = '#1c1b24';
-        ctx.fillRect(-s * 0.7, -s * 0.3, s * 1.4, s * 0.2);
+        ctx.fillStyle = '#b45309';
+        ctx.strokeStyle = '#000000';
+        ctx.lineWidth = Math.max(1.2, lw * 0.95);
+        ctx.beginPath(); ctx.roundRect(-s * 0.72, -s * 1.1, s * 1.44, s * 1.7, 3); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#fde047';
+        ctx.fillRect(-s * 0.7, -s * 0.42, s * 1.4, s * 0.26);
         break;
 
       case 'bollard':
-        ctx.fillStyle = '#1c1b24';
-        this.rr(-s * 0.7, -s * 0.7, s * 1.4, s * 1.4, s * 0.3); ctx.fill();
-        ctx.fillStyle = '#ffbe0b';
-        ctx.fillRect(-s * 0.6, -s * 0.2, s * 1.2, s * 0.3);
+        ctx.fillStyle = '#334155';
+        ctx.strokeStyle = '#000000';
+        ctx.lineWidth = Math.max(1.2, lw * 0.95);
+        ctx.beginPath(); ctx.roundRect(-s * 0.46, -s * 1.1, s * 0.92, s * 1.55, 4); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#facc15';
+        ctx.fillRect(-s * 0.42, -s * 0.65, s * 0.84, s * 0.3);
         break;
 
       case 'redPhoneBox':
-        ctx.fillStyle = '#d90429';
-        this.rr(-s * 0.65, -s * 1.2, s * 1.3, s * 2.4, s * 0.25); ctx.fill();
-        ctx.fillStyle = '#ffffff';
-        ctx.fillRect(-s * 0.45, -s * 0.85, s * 0.9, s * 1.4);
-        ctx.fillStyle = 'rgba(217, 4, 41, 0.4)';
-        for (let i = 0; i < 3; i++) {
-          ctx.fillRect(-s * 0.4, -s * 0.8 + i * s * 0.45, s * 0.8, 2);
-        }
-        ctx.fillStyle = '#ffd166';
-        ctx.beginPath(); ctx.arc(0, -s * 1.0, s * 0.12, 0, TAU); ctx.fill();
-        break;
-
-      case 'mailbox':
-        ctx.fillStyle = col;
-        this.rr(-s * 0.7, -s * 1.1, s * 1.4, s * 2.2, s * 0.35); ctx.fill();
-        ctx.fillStyle = '#ffd166';
-        ctx.fillRect(-s * 0.45, -s * 0.5, s * 0.9, s * 0.25);
-        break;
-
-      case 'ped':
-        drawBean(ctx, 0, 0, s * 1.7, {
-          color: col,
-          bellyColor: '#ffffff',
-          walkT: p.animT * 4,
-          dir: p.vx < 0 ? -1 : 1,
-          eyes: p.fall > 0 ? 'squish' : 'happy',
+        this.drawExtrudedBox(s * 1.15, s * 1.15, s * 1.95, '#ef4444', {
+          wallCol: '#dc2626',
+          winCol: '#bae6fd',
+          winAltCol: '#ffffff',
+          floors: 3,
+          cols: 2,
+          door: false,
         });
         break;
 
+      case 'mailbox':
+        this.drawExtrudedBox(s * 1.1, s * 1.0, s * 1.4, '#ef4444', {
+          wallCol: '#dc2626',
+          door: false,
+          floors: 1,
+        });
+        break;
+
+      case 'ped': {
+        // Tiny Inked Weebl Jellybean Citizen
+        const dirP = p.vx < 0 ? -1 : 1;
+        ctx.fillStyle = col;
+        ctx.strokeStyle = '#000000';
+        ctx.lineWidth = Math.max(1.2, lw);
+        ctx.beginPath();
+        ctx.roundRect(-s * 0.62, -s * 1.25, s * 1.24, s * 1.55, s * 0.6);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(dirP * s * 0.14 - s * 0.22, -s * 0.72, s * 0.22, 0, TAU);
+        ctx.arc(dirP * s * 0.14 + s * 0.22, -s * 0.72, s * 0.22, 0, TAU);
+        ctx.fill();
+        ctx.fillStyle = '#000000';
+        ctx.beginPath();
+        ctx.arc(dirP * s * 0.18 - s * 0.22, -s * 0.72, s * 0.1, 0, TAU);
+        ctx.arc(dirP * s * 0.18 + s * 0.22, -s * 0.72, s * 0.1, 0, TAU);
+        ctx.fill();
+        break;
+      }
+
       case 'bench':
-        ctx.fillStyle = '#8b5a2b';
-        this.rr(-s, -s * 0.4, s * 2, s * 0.8, 3); ctx.fill();
-        ctx.fillStyle = '#c18c5d';
-        ctx.fillRect(-s * 0.85, -s * 0.25, s * 1.7, s * 0.15);
-        ctx.fillRect(-s * 0.85, 0.05, s * 1.7, s * 0.15);
+        ctx.fillStyle = '#d97706';
+        ctx.strokeStyle = '#000000';
+        ctx.lineWidth = Math.max(1.2, lw * 0.95);
+        ctx.beginPath(); ctx.roundRect(-s, -s * 0.55, s * 2, s * 0.95, 3); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#fef3c7';
+        ctx.fillRect(-s * 0.85, -s * 0.35, s * 1.7, s * 0.22);
         break;
 
       case 'lamp':
-        ctx.fillStyle = '#a0a0a0';
-        ctx.beginPath(); ctx.arc(0, 0, s * 0.4, 0, TAU); ctx.fill();
-        ctx.fillStyle = '#ffe066';
-        ctx.shadowColor = '#ffe066';
-        ctx.shadowBlur = 10;
-        ctx.beginPath(); ctx.arc(0, 0, s * 0.28, 0, TAU); ctx.fill();
-        ctx.shadowBlur = 0;
+        ctx.fillStyle = '#64748b';
+        ctx.strokeStyle = '#000000';
+        ctx.lineWidth = Math.max(1.1, lw * 0.85);
+        ctx.fillRect(-s * 0.16, -s * 2.2, s * 0.32, s * 2.3);
+        ctx.strokeRect(-s * 0.16, -s * 2.2, s * 0.32, s * 2.3);
+        ctx.fillStyle = '#fde047';
+        ctx.beginPath(); ctx.arc(s * 0.45, -s * 2.0, s * 0.42, 0, TAU); ctx.fill(); ctx.stroke();
         break;
 
-      case 'tree':
-        ctx.fillStyle = '#5c4033';
-        ctx.beginPath(); ctx.arc(0, 0, s * 0.25, 0, TAU); ctx.fill();
-        ctx.fillStyle = col;
-        ctx.beginPath(); ctx.arc(0, 0, s * 0.95, 0, TAU); ctx.fill();
-        ctx.fillStyle = 'rgba(255,255,255,0.2)';
-        ctx.beginPath(); ctx.arc(-s * 0.25, -s * 0.25, s * 0.45, 0, TAU); ctx.fill();
+      case 'tree': {
+        // Inked Weebl Lollipop Park Tree
+        ctx.fillStyle = '#92400e';
+        ctx.strokeStyle = '#000000';
+        ctx.lineWidth = Math.max(1.4, lw * 0.9);
+        ctx.fillRect(-s * 0.22, -s * 0.55, s * 0.44, s * 0.82);
+        ctx.strokeRect(-s * 0.22, -s * 0.55, s * 0.44, s * 0.82);
+        ctx.fillStyle = '#16a34a';
+        ctx.beginPath(); ctx.arc(0, -s * 0.78, s * 0.92, 0, TAU); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#22c55e';
+        ctx.beginPath(); ctx.arc(-s * 0.1, -s * 1.05, s * 0.78, 0, TAU); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#4ade80';
+        ctx.beginPath(); ctx.arc(-s * 0.28, -s * 1.3, s * 0.35, 0, TAU); ctx.fill();
         break;
+      }
 
       case 'lionStatue':
-        ctx.fillStyle = col;
-        this.rr(-s * 1.1, -s * 0.6, s * 2.2, s * 1.2, 4); ctx.fill();
-        ctx.fillStyle = '#ffd166';
-        ctx.beginPath(); ctx.arc(s * 0.6, 0, s * 0.45, 0, TAU); ctx.fill();
+        this.drawExtrudedBox(s * 1.9, s * 1.1, s * 0.8, '#cbd5e1', { door: false });
+        ctx.fillStyle = '#facc15';
+        ctx.strokeStyle = '#000000';
+        ctx.lineWidth = Math.max(1.4, lw);
+        ctx.beginPath(); ctx.arc(s * 0.3, -s * 1.05, s * 0.48, 0, TAU); ctx.fill(); ctx.stroke();
         break;
 
       case 'swingBridge':
-        ctx.fillStyle = '#2b2d42';
-        this.rr(-s * 0.4, -s * 1.2, s * 0.8, s * 2.4, 4); ctx.fill();
-        ctx.fillStyle = '#e63946';
-        ctx.fillRect(-s * 0.35, -s * 0.1, s * 0.7, s * 0.2);
+        ctx.fillStyle = '#64748b';
+        ctx.strokeStyle = '#000000';
+        ctx.lineWidth = Math.max(1.6, lw);
+        ctx.beginPath(); ctx.roundRect(-s * 0.44, -s * 1.25, s * 0.88, s * 2.5, 4); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#ef4444';
+        ctx.fillRect(-s * 0.36, -s * 0.12, s * 0.72, s * 0.24);
         break;
 
-      case 'superlambanana':
-        ctx.fillStyle = '#6c757d';
-        this.rr(-s * 0.9, s * 0.3, s * 1.8, s * 0.7, 4); ctx.fill();
-        ctx.fillStyle = '#ffd000';
-        ctx.beginPath();
-        ctx.ellipse(0, -s * 0.2, s * 0.85, s * 0.45, -0.25, 0, TAU);
-        ctx.fill();
-        ctx.fillStyle = '#ff007f';
-        ctx.beginPath(); ctx.arc(-s * 0.55, -s * 0.5, s * 0.35, 0, TAU); ctx.fill();
-        ctx.beginPath(); ctx.ellipse(-s * 0.75, -s * 0.65, s * 0.25, s * 0.12, -0.6, 0, TAU); ctx.fill();
-        ctx.fillStyle = 'rgba(255,255,255,0.6)';
-        ctx.beginPath(); ctx.ellipse(0, -s * 0.4, s * 0.4, s * 0.1, -0.2, 0, TAU); ctx.fill();
+      case 'superlambanana': {
+        drawSprite(ctx, 'city_superlambanana', 0, 0, s * 1.95, s * 2.7, {
+          anchorY: 0.74,
+          fallback: () => {
+            this.drawExtrudedBox(s * 1.7, s * 1.0, s * 0.55, '#cbd5e1', { door: false });
+            ctx.fillStyle = '#facc15';
+            ctx.strokeStyle = '#000000';
+            ctx.lineWidth = lw;
+            ctx.beginPath(); ctx.ellipse(0, -s * 0.45, s * 0.85, s * 0.46, -0.25, 0, TAU); ctx.fill(); ctx.stroke();
+          },
+        });
         break;
+      }
 
       case 'beatleBeans':
-        ctx.fillStyle = '#5c4033';
-        ctx.beginPath(); ctx.arc(0, 0, s * 0.9, 0, TAU); ctx.fill();
-        ctx.strokeStyle = '#d4af37';
-        ctx.lineWidth = 3;
-        ctx.stroke();
-        [-s * 0.45, -s * 0.15, s * 0.15, s * 0.45].forEach((bx, idx) => {
-          drawBean(ctx, bx, -s * 0.1, s * 0.48, {
-            color: '#b08968',
-            bellyColor: '#d4a373',
-            eyes: 'happy',
-            squash: 1,
-            hat: idx === 0 ? 'crown' : null,
+        ctx.fillStyle = '#fde68a';
+        ctx.strokeStyle = '#000000';
+        ctx.lineWidth = Math.max(1.8, lw);
+        ctx.beginPath(); ctx.arc(0, 0, s * 0.94, 0, TAU); ctx.fill(); ctx.stroke();
+        [-s * 0.46, -s * 0.16, s * 0.16, s * 0.46].forEach((bx, idx) => {
+          drawWeeblCelBean(ctx, bx, s * 0.15, s * 0.56, {
+            color: idx === 0 ? '#22c55e' : '#38bdf8',
+            shadeColor: idx === 0 ? '#15803d' : '#0284c7',
+            hatId: idx === 0 ? 'crown' : null,
+            legs: false,
           });
         });
         break;
 
       case 'fountain':
-        ctx.fillStyle = '#495057';
-        ctx.beginPath(); ctx.arc(0, 0, s * 0.9, 0, TAU); ctx.fill();
-        ctx.fillStyle = '#7209b7';
-        ctx.beginPath(); ctx.arc(0, 0, s * 0.72, 0, TAU); ctx.fill();
-        ctx.fillStyle = '#d4af37';
-        ctx.beginPath(); ctx.arc(0, 0, s * 0.3, 0, TAU); ctx.fill();
-        ctx.fillStyle = '#f72585';
+        ctx.fillStyle = '#e2e8f0';
+        ctx.strokeStyle = '#000000';
+        ctx.lineWidth = Math.max(1.8, lw);
+        ctx.beginPath(); ctx.arc(0, 0, s * 0.94, 0, TAU); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#38bdf8';
+        ctx.beginPath(); ctx.arc(0, 0, s * 0.74, 0, TAU); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#facc15';
+        ctx.beginPath(); ctx.arc(0, 0, s * 0.3, 0, TAU); ctx.fill(); ctx.stroke();
         for (let b = 0; b < 4; b++) {
-          const a = (b * Math.PI) / 2 + this.time * 2;
-          ctx.beginPath();
-          ctx.arc(Math.cos(a) * s * 0.45, Math.sin(a) * s * 0.45, s * 0.08, 0, TAU);
-          ctx.fill();
+          const a = (b * Math.PI) / 2 + this.time * 2.2;
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath(); ctx.arc(Math.cos(a) * s * 0.48, Math.sin(a) * s * 0.48, s * 0.1, 0, TAU); ctx.fill();
         }
         break;
 
       case 'anchorMonument':
-        ctx.fillStyle = '#212529';
-        ctx.fillRect(-s * 0.12, -s * 0.9, s * 0.24, s * 1.8);
-        ctx.fillRect(-s * 0.7, -s * 0.5, s * 1.4, s * 0.24);
-        ctx.beginPath();
-        ctx.arc(0, s * 0.3, s * 0.75, 0.1, Math.PI - 0.1);
-        ctx.lineWidth = s * 0.22;
-        ctx.strokeStyle = '#212529';
-        ctx.stroke();
+        ctx.fillStyle = '#475569';
+        ctx.strokeStyle = '#000000';
+        ctx.lineWidth = Math.max(1.6, lw);
+        ctx.fillRect(-s * 0.15, -s * 0.9, s * 0.3, s * 1.8); ctx.strokeRect(-s * 0.15, -s * 0.9, s * 0.3, s * 1.8);
+        ctx.fillRect(-s * 0.7, -s * 0.5, s * 1.4, s * 0.28); ctx.strokeRect(-s * 0.7, -s * 0.5, s * 1.4, s * 0.28);
+        ctx.beginPath(); ctx.arc(0, s * 0.3, s * 0.75, 0.1, Math.PI - 0.1);
+        ctx.lineWidth = s * 0.22; ctx.strokeStyle = '#000000'; ctx.stroke();
+        ctx.lineWidth = s * 0.12; ctx.strokeStyle = '#94a3b8'; ctx.stroke();
         break;
 
       case 'cavernClub':
-        ctx.fillStyle = col;
-        this.rr(-s, -s, s * 2, s * 2, s * 0.18); ctx.fill();
-        ctx.fillStyle = '#1c1b24';
-        ctx.beginPath();
-        ctx.arc(0, s * 0.1, s * 0.5, Math.PI, 0);
-        ctx.lineTo(s * 0.5, s * 0.85);
-        ctx.lineTo(-s * 0.5, s * 0.85);
-        ctx.closePath();
-        ctx.fill();
-        ctx.fillStyle = '#f72585';
-        ctx.shadowColor = '#f72585';
-        ctx.shadowBlur = 12;
-        ctx.fillRect(-s * 0.6, -s * 0.7, s * 1.2, s * 0.25);
-        ctx.fillStyle = '#ffffff';
-        ctx.font = `900 ${Math.round(s * 0.16)}px Outfit, sans-serif`;
-        ctx.textAlign = 'center';
-        ctx.fillText('CAVERN', 0, -s * 0.52);
-        ctx.shadowBlur = 0;
+        this.drawExtrudedBox(s * 1.9, s * 1.45, s * 1.05, '#fb7185', {
+          wallCol: '#e11d48',
+          awningCol: '#facc15',
+          floors: 2,
+          cols: 3,
+          acUnits: true,
+        });
+        ctx.fillStyle = '#ec4899';
+        ctx.strokeStyle = '#000000';
+        ctx.lineWidth = Math.max(1.6, lw);
+        ctx.beginPath(); ctx.roundRect(-s * 0.68, -s * 1.25, s * 1.36, s * 0.34, 6); ctx.fill(); ctx.stroke();
+        drawComicText(ctx, 'CAVERN', 0, -s * 1.08, `900 ${Math.max(8, Math.round(s * 0.2))}px "Fredoka", sans-serif`, '#ffffff', { strokeWidth: 2.5 });
+        break;
+
+      case 'shed':
+        this.drawExtrudedBox(s * 1.7, s * 1.3, s * 0.78, col, { floors: 1, cols: 2 });
+        break;
+
+      case 'cottage':
+        this.drawExtrudedBox(s * 1.85, s * 1.45, s * 0.92, col, { awningCol: '#facc15', floors: 2, cols: 2 });
+        break;
+
+      case 'gasStation':
+        this.drawExtrudedBox(s * 2.1, s * 1.4, s * 0.78, '#38bdf8', {
+          wallCol: '#0284c7',
+          trimCol: '#facc15',
+          door: false,
+          floors: 1,
+          cols: 3,
+        });
+        ctx.fillStyle = '#facc15';
+        ctx.strokeStyle = '#000000';
+        ctx.lineWidth = Math.max(1.3, lw);
+        ctx.fillRect(-s * 0.75, s * 0.1, s * 0.35, s * 0.45); ctx.strokeRect(-s * 0.75, s * 0.1, s * 0.35, s * 0.45);
+        ctx.fillRect(s * 0.4, s * 0.1, s * 0.35, s * 0.45); ctx.strokeRect(s * 0.4, s * 0.1, s * 0.35, s * 0.45);
+        break;
+
+      case 'warehouse':
+        this.drawExtrudedBox(s * 2.1, s * 1.55, s * 0.85, col, { floors: 1, cols: 4, acUnits: true });
         break;
 
       case 'townhouse':
-        ctx.fillStyle = col;
-        this.rr(-s, -s, s * 2, s * 2, s * 0.12); ctx.fill();
-        ctx.fillStyle = '#2b2d42';
-        this.rr(-s * 0.9, -s * 0.9, s * 1.8, s * 0.6, 2); ctx.fill();
-        ctx.fillStyle = '#ffe066';
-        [-s * 0.5, 0, s * 0.5].forEach((wx) => {
-          ctx.fillRect(wx - s * 0.14, -s * 0.15, s * 0.28, s * 0.32);
-          ctx.fillRect(wx - s * 0.14, s * 0.35, s * 0.28, s * 0.32);
-        });
-        ctx.fillStyle = '#3a86ff';
-        ctx.fillRect(-s * 0.18, s * 0.35, s * 0.36, s * 0.65);
+        this.drawExtrudedBox(s * 1.9, s * 1.45, s * 1.15, col, { awningCol: '#facc15', floors: 3, cols: 3 });
+        break;
+
+      case 'apt':
+        this.drawExtrudedBox(s * 1.9, s * 1.5, s * 1.38, col, { acUnits: true });
         break;
 
       case 'palmHouse':
-        ctx.fillStyle = '#52b788';
-        ctx.beginPath(); ctx.arc(0, 0, s * 0.95, 0, TAU); ctx.fill();
-        ctx.fillStyle = 'rgba(216, 243, 220, 0.65)';
-        ctx.beginPath(); ctx.arc(0, 0, s * 0.78, 0, TAU); ctx.fill();
-        ctx.fillStyle = '#1b4332';
-        for (let p = 0; p < 6; p++) {
-          const a = (p * Math.PI) / 3;
-          ctx.fillRect(Math.cos(a) * s * 0.3, Math.sin(a) * s * 0.3, s * 0.12, s * 0.4);
-        }
+        drawSprite(ctx, 'city_palm_house', 0, 0, s * 2.35, s * 2.5, {
+          anchorY: 0.68,
+          fallback: () => {
+            ctx.fillStyle = '#22c55e';
+            ctx.strokeStyle = '#000000';
+            ctx.lineWidth = lw;
+            ctx.beginPath(); ctx.arc(0, -s * 0.15, s * 0.9, 0, TAU); ctx.fill(); ctx.stroke();
+            ctx.fillStyle = '#bae6fd';
+            ctx.beginPath(); ctx.ellipse(0, -s * 0.32, s * 0.74, s * 0.58, 0, 0, TAU); ctx.fill(); ctx.stroke();
+          },
+        });
         break;
 
       case 'albertDock':
-        ctx.fillStyle = col;
-        this.rr(-s, -s * 0.8, s * 2, s * 1.6, s * 0.15); ctx.fill();
-        ctx.fillStyle = '#1b1b1e';
-        for (let a = -3; a <= 3; a++) {
-          ctx.beginPath();
-          ctx.arc(a * s * 0.26, s * 0.3, s * 0.1, Math.PI, 0);
-          ctx.lineTo(a * s * 0.26 + s * 0.1, s * 0.7);
-          ctx.lineTo(a * s * 0.26 - s * 0.1, s * 0.7);
-          ctx.fill();
-        }
+        this.drawExtrudedBox(s * 2.0, s * 1.4, s * 1.05, '#ea580c', { wallCol: '#c2410c', acUnits: true });
         break;
 
       case 'stJellyHall':
-        ctx.fillStyle = col;
-        this.rr(-s, -s * 0.75, s * 2, s * 1.5, s * 0.18); ctx.fill();
-        ctx.fillStyle = '#f8f9fa';
-        for (let p = -4; p <= 4; p++) {
-          ctx.fillRect(p * s * 0.2 - s * 0.05, -s * 0.5, s * 0.1, s);
-        }
-        ctx.fillStyle = '#e9ecef';
-        ctx.beginPath();
-        ctx.moveTo(-s * 0.8, -s * 0.5);
-        ctx.lineTo(0, -s * 0.85);
-        ctx.lineTo(s * 0.8, -s * 0.5);
-        ctx.closePath();
-        ctx.fill();
+        drawSprite(ctx, 'city_st_jelly_hall', 0, 0, s * 2.45, s * 2.45, {
+          anchorY: 0.66,
+          fallback: () => {
+            this.drawExtrudedBox(s * 2.0, s * 1.4, s * 1.1, '#fef3c7', { trimCol: '#ffffff', wallCol: '#fde68a' });
+          },
+        });
         break;
 
       case 'liverBuilding':
-        ctx.fillStyle = col;
-        this.rr(-s, -s * 0.6, s * 2, s * 1.2, s * 0.12); ctx.fill();
-        [-s * 0.55, s * 0.55].forEach((tx) => {
-          ctx.fillStyle = '#3d405b';
-          ctx.fillRect(tx - s * 0.3, -s * 1.25, s * 0.6, s * 0.7);
-          ctx.fillStyle = '#ffd166';
-          ctx.beginPath(); ctx.arc(tx, -s * 0.95, s * 0.18, 0, TAU); ctx.fill();
-          ctx.fillStyle = '#2ec4b6';
-          ctx.beginPath(); ctx.arc(tx, -s * 1.25, s * 0.28, Math.PI, 0); ctx.fill();
-          ctx.fillStyle = '#ffd700';
-          ctx.beginPath(); ctx.arc(tx, -s * 1.45, s * 0.1, 0, TAU); ctx.fill();
+        drawSprite(ctx, 'city_liver_building', 0, 0, s * 2.35, s * 2.84, {
+          anchorY: 0.68,
+          fallback: () => {
+            this.drawExtrudedBox(s * 1.95, s * 1.35, s * 1.42, '#fcd34d');
+          },
         });
         break;
 
       case 'cathedral':
-        ctx.fillStyle = '#495057';
-        this.rr(-s, -s * 0.8, s * 2, s * 1.6, s * 0.2); ctx.fill();
-        ctx.fillStyle = '#343a40';
-        ctx.fillRect(-s * 0.4, -s * 1.3, s * 0.8, s * 0.6);
-        ctx.fillStyle = '#f72585';
-        ctx.beginPath(); ctx.arc(0, -s * 0.3, s * 0.35, 0, TAU); ctx.fill();
-        ctx.fillStyle = '#4cc9f0';
-        ctx.beginPath(); ctx.arc(0, -s * 0.3, s * 0.2, 0, TAU); ctx.fill();
+        this.drawExtrudedBox(s * 1.95, s * 1.45, s * 1.35, '#fb923c', { wallCol: '#ea580c' });
+        ctx.fillStyle = '#cbd5e1';
+        ctx.strokeStyle = '#000000';
+        ctx.lineWidth = lw;
+        ctx.beginPath(); ctx.roundRect(-s * 0.34, -s * 1.92, s * 0.68, s * 0.62, 4); ctx.fill(); ctx.stroke();
         break;
 
       case 'metroCathedral':
-        ctx.fillStyle = '#3d405b';
-        ctx.beginPath(); ctx.arc(0, 0, s * 0.85, 0, TAU); ctx.fill();
-        ctx.fillStyle = '#4cc9f0';
-        ctx.beginPath(); ctx.arc(0, 0, s * 0.5, 0, TAU); ctx.fill();
-        ctx.fillStyle = '#ffd166';
-        for (let sp = 0; sp < 8; sp++) {
-          const a = (sp * Math.PI) / 4;
-          ctx.fillRect(Math.cos(a) * s * 0.5, Math.sin(a) * s * 0.5, s * 0.1, s * 0.25);
-        }
+        drawSprite(ctx, 'city_metro_cathedral', 0, 0, s * 2.4, s * 2.62, {
+          anchorY: 0.68,
+          fallback: () => {
+            ctx.fillStyle = '#94a3b8';
+            ctx.strokeStyle = '#000000';
+            ctx.lineWidth = lw;
+            ctx.beginPath(); ctx.arc(0, 0, s * 0.88, 0, TAU); ctx.fill(); ctx.stroke();
+            ctx.fillStyle = '#38bdf8';
+            ctx.beginPath(); ctx.arc(0, -s * 0.35, s * 0.52, 0, TAU); ctx.fill(); ctx.stroke();
+          },
+        });
         break;
 
       case 'doubleDecker':
-        ctx.fillStyle = '#d90429';
-        this.rr(-s * 1.2, -s * 0.6, s * 2.4, s * 1.2, s * 0.25); ctx.fill();
-        ctx.fillStyle = '#ffe066';
-        for (let w = -3; w <= 3; w++) {
-          ctx.fillRect(w * s * 0.3 - s * 0.1, -s * 0.45, s * 0.2, s * 0.28);
-          ctx.fillRect(w * s * 0.3 - s * 0.1, s * 0.05, s * 0.2, s * 0.28);
-        }
-        ctx.fillStyle = '#000000';
-        ctx.fillRect(s * 0.85, -s * 0.4, s * 0.25, s * 0.2);
+        drawSprite(ctx, 'city_double_decker', 0, 0, s * 2.35, s * 2.56, {
+          anchorY: 0.6,
+          flipX: flipVehicle,
+          fallback: () => {
+            drawToyBevelRect(ctx, -s * 1.18, -s * 0.58, s * 2.36, s * 1.16, s * 0.24, '#ef4444', {
+              depth: s * 0.28,
+              rimColor: '#000000',
+              lineWidth: lw,
+              gloss: true,
+            });
+          },
+        });
         break;
 
-      case 'car':
-      case 'taxi':
+      case 'car': {
+        const ux = -Math.sin(p.rot);
+        const uy = -Math.cos(p.rot);
         ctx.fillStyle = col;
-        this.rr(-s * 1.1, -s * 0.55, s * 2.2, s * 1.1, s * 0.3); ctx.fill();
-        ctx.fillStyle = 'rgba(20,30,60,0.85)';
-        this.rr(-s * 0.38, -s * 0.42, s * 0.85, s * 0.84, s * 0.15); ctx.fill();
-        ctx.fillStyle = '#ffe066';
-        ctx.fillRect(s * 0.95, -s * 0.42, s * 0.14, s * 0.2);
-        ctx.fillRect(s * 0.95, s * 0.22, s * 0.14, s * 0.2);
-        ctx.fillStyle = 'rgba(255,255,255,0.45)';
-        ctx.beginPath(); ctx.ellipse(-s * 0.4, -s * 0.2, s * 0.5, s * 0.12, 0, 0, TAU); ctx.fill();
+        ctx.strokeStyle = '#000000';
+        ctx.lineWidth = Math.max(1.2, lw);
+        ctx.beginPath(); ctx.roundRect(-s * 1.08, -s * 0.54, s * 2.16, s * 1.08, s * 0.26); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#38bdf8';
+        ctx.beginPath(); ctx.roundRect(-s * 0.46 + ux * s * 0.24, -s * 0.42 + uy * s * 0.24, s * 1.0, s * 0.84, s * 0.16); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#fde047';
+        ctx.fillRect(s * 0.92 + ux * s * 0.12, -s * 0.4 + uy * s * 0.12, s * 0.14, s * 0.2);
+        ctx.fillRect(s * 0.92 + ux * s * 0.12, s * 0.2 + uy * s * 0.12, s * 0.14, s * 0.2);
         break;
+      }
 
-      case 'truck':
-        ctx.fillStyle = col;
-        this.rr(-s * 1.2, -s * 0.6, s * 2.4, s * 1.2, s * 0.2); ctx.fill();
+      case 'taxi': {
+        drawSprite(ctx, 'city_yellow_taxi', 0, 0, s * 2.25, s * 1.85, {
+          anchorY: 0.58,
+          flipX: flipVehicle,
+          fallback: () => {
+            ctx.fillStyle = '#facc15';
+            ctx.strokeStyle = '#000000';
+            ctx.lineWidth = lw;
+            ctx.beginPath(); ctx.roundRect(-s * 1.08, -s * 0.54, s * 2.16, s * 1.08, s * 0.26); ctx.fill(); ctx.stroke();
+          },
+        });
+        break;
+      }
+
+      case 'truck': {
         ctx.fillStyle = '#ffffff';
-        this.rr(-s * 1.1, -s * 0.5, s * 1.6, s * 1.0, 3); ctx.fill();
+        ctx.strokeStyle = '#000000';
+        ctx.lineWidth = Math.max(1.3, lw);
+        ctx.beginPath(); ctx.roundRect(-s * 1.18, -s * 0.6, s * 1.62, s * 1.2, 4); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = col;
+        ctx.beginPath(); ctx.roundRect(s * 0.48, -s * 0.54, s * 0.7, s * 1.08, 4); ctx.fill(); ctx.stroke();
         break;
+      }
 
       case 'donutShop':
-        ctx.fillStyle = col;
-        this.rr(-s, -s, s * 2, s * 2, s * 0.15); ctx.fill();
-        ctx.fillStyle = '#ff70a6';
-        ctx.beginPath(); ctx.arc(0, 0, s * 0.65, 0, TAU); ctx.fill();
-        ctx.fillStyle = '#fdf0d5';
-        ctx.beginPath(); ctx.arc(0, 0, s * 0.28, 0, TAU); ctx.fill();
+        drawSprite(ctx, 'city_donut_shop', 0, 0, s * 2.45, s * 2.68, {
+          anchorY: 0.64,
+          fallback: () => {
+            this.drawExtrudedBox(s * 1.9, s * 1.45, s * 1.05, '#fef3c7', { awningCol: '#fb7185', floors: 2, cols: 3 });
+            ctx.fillStyle = '#fb7185';
+            ctx.strokeStyle = '#000000';
+            ctx.lineWidth = lw;
+            ctx.beginPath(); ctx.arc(0, -s * 1.05, s * 0.46, 0, TAU); ctx.fill(); ctx.stroke();
+          },
+        });
         break;
 
       case 'tower':
-        ctx.fillStyle = col;
-        this.rr(-s, -s, s * 2, s * 2, s * 0.12); ctx.fill();
-        ctx.fillStyle = '#ffe066';
-        for (let r = -2; r <= 2; r++) {
-          for (let c = -2; c <= 2; c++) {
-            ctx.fillRect(c * s * 0.34 - s * 0.08, r * s * 0.34 - s * 0.08, s * 0.16, s * 0.16);
-          }
-        }
+        this.drawExtrudedBox(s * 1.9, s * 1.45, s * 1.62, col, { acUnits: true });
         break;
 
       case 'sky':
-        ctx.fillStyle = col;
-        this.rr(-s, -s, s * 2, s * 2, s * 0.08); ctx.fill();
-        ctx.fillStyle = 'rgba(255,255,255,0.4)';
-        this.rr(-s * 0.65, -s * 0.65, s * 1.3, s * 1.3, s * 0.08); ctx.fill();
-        ctx.fillStyle = '#fff';
-        ctx.beginPath(); ctx.arc(0, 0, s * 0.16, 0, TAU); ctx.fill();
+        this.drawExtrudedBox(s * 1.95, s * 1.5, s * 1.95, col, { acUnits: true });
+        ctx.fillStyle = shadeHex(col, 0.2);
+        ctx.strokeStyle = '#000000';
+        ctx.lineWidth = lw;
+        ctx.beginPath(); ctx.roundRect(-s * 0.42, -s * 2.33, s * 0.84, s * 0.65, 4); ctx.fill(); ctx.stroke();
         break;
 
       case 'stadium':
-        ctx.fillStyle = col;
-        this.rr(-s, -s * 0.75, s * 2, s * 1.5, s * 0.35); ctx.fill();
-        ctx.fillStyle = '#2bb673';
-        this.rr(-s * 0.65, -s * 0.45, s * 1.3, s * 0.9, s * 0.15); ctx.fill();
+        this.drawExtrudedBox(s * 2.1, s * 1.45, s * 0.85, '#ef4444', { wallCol: '#dc2626', floors: 2, cols: 5, door: false });
+        ctx.fillStyle = '#22c55e';
+        ctx.strokeStyle = '#000000';
+        ctx.lineWidth = lw;
+        ctx.beginPath(); ctx.roundRect(-s * 0.72, -s * 1.23, s * 1.44, s * 0.78, s * 0.18); ctx.fill(); ctx.stroke();
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 1.6;
+        ctx.strokeRect(-s * 0.52, -s * 1.1, s * 1.04, s * 0.52);
         break;
 
       case 'wheel':
-        ctx.strokeStyle = col;
-        ctx.lineWidth = Math.max(3, s * 0.05);
+        ctx.strokeStyle = '#000000';
+        ctx.lineWidth = Math.max(7, s * 0.1);
         ctx.beginPath(); ctx.arc(0, 0, s * 0.85, 0, TAU); ctx.stroke();
+        ctx.strokeStyle = '#facc15';
+        ctx.lineWidth = Math.max(4, s * 0.055);
+        ctx.stroke();
         for (let i = 0; i < 8; i++) {
           const a = (i * Math.PI) / 4 + this.time * 0.5;
+          ctx.strokeStyle = '#000000';
+          ctx.lineWidth = 2.5;
           ctx.beginPath();
           ctx.moveTo(0, 0);
           ctx.lineTo(Math.cos(a) * s * 0.85, Math.sin(a) * s * 0.85);
           ctx.stroke();
+          ctx.fillStyle = i % 2 === 0 ? '#ef4444' : '#38bdf8';
+          ctx.beginPath();
+          ctx.arc(Math.cos(a) * s * 0.85, Math.sin(a) * s * 0.85, s * 0.11, 0, TAU);
+          ctx.fill();
+          ctx.stroke();
         }
+        ctx.fillStyle = '#facc15';
+        ctx.beginPath(); ctx.arc(0, 0, s * 0.16, 0, TAU); ctx.fill(); ctx.stroke();
         break;
 
       case 'electricSubstation': {
-        // High voltage electric substation box
-        ctx.fillStyle = '#2b2d42';
-        this.rr(-s * 1.1, -s * 0.9, s * 2.2, s * 1.8, 4); ctx.fill();
-        // Yellow & black hazard stripes
-        ctx.fillStyle = '#ffd166';
+        ctx.fillStyle = '#475569';
+        ctx.strokeStyle = '#000000';
+        ctx.lineWidth = Math.max(2, lw);
+        ctx.beginPath(); ctx.roundRect(-s * 1.1, -s * 0.9, s * 2.2, s * 1.8, 5); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#facc15';
         ctx.fillRect(-s * 0.9, -s * 0.7, s * 1.8, s * 0.4);
-        ctx.fillStyle = '#111';
-        for (let i = 0; i < 4; i++) {
-          ctx.beginPath();
-          ctx.moveTo(-s * 0.8 + i * s * 0.45, -s * 0.7);
-          ctx.lineTo(-s * 0.6 + i * s * 0.45, -s * 0.3);
-          ctx.lineTo(-s * 0.7 + i * s * 0.45, -s * 0.3);
-          ctx.lineTo(-s * 0.9 + i * s * 0.45, -s * 0.7);
-          ctx.fill();
-        }
-        // Glowing electric coils & arcs
-        ctx.strokeStyle = '#25e6ff';
-        ctx.lineWidth = Math.max(1.5, s * 0.08);
-        ctx.beginPath();
-        const arcPhase = this.time * 14;
-        ctx.moveTo(-s * 0.6, s * 0.1);
-        ctx.lineTo(-s * 0.2 + Math.sin(arcPhase) * s * 0.2, s * 0.3);
-        ctx.lineTo(s * 0.2 + Math.cos(arcPhase) * s * 0.2, s * 0.1);
-        ctx.lineTo(s * 0.6, s * 0.3);
-        ctx.stroke();
-        // Hazard lightning bolt symbol
-        ctx.fillStyle = '#ffd166';
-        ctx.font = `900 ${Math.round(s * 0.55)}px Outfit, sans-serif`;
-        ctx.textAlign = 'center';
-        ctx.fillText('⚡', 0, s * 0.7);
+        ctx.strokeRect(-s * 0.9, -s * 0.7, s * 1.8, s * 0.4);
+        drawComicText(ctx, '⚡', 0, s * 0.35, `900 ${Math.round(s * 0.65)}px "Fredoka", sans-serif`, '#fde047', { strokeWidth: 2.5 });
         break;
       }
 
       case 'voidMine': {
-        // Spiked magnetic void mine
-        ctx.fillStyle = '#1c1b24';
-        ctx.beginPath(); ctx.arc(0, 0, s * 0.75, 0, TAU); ctx.fill();
-        // 8 Spikes
-        ctx.fillStyle = '#3a0ca3';
         for (let i = 0; i < 8; i++) {
           const a = (i * Math.PI) / 4;
+          ctx.fillStyle = '#ef4444';
+          ctx.strokeStyle = '#000000';
+          ctx.lineWidth = Math.max(1.5, lw);
           ctx.beginPath();
           ctx.moveTo(Math.cos(a - 0.2) * s * 0.65, Math.sin(a - 0.2) * s * 0.65);
-          ctx.lineTo(Math.cos(a) * s * 1.15, Math.sin(a) * s * 1.15);
+          ctx.lineTo(Math.cos(a) * s * 1.18, Math.sin(a) * s * 1.18);
           ctx.lineTo(Math.cos(a + 0.2) * s * 0.65, Math.sin(a + 0.2) * s * 0.65);
-          ctx.closePath();
-          ctx.fill();
+          ctx.closePath(); ctx.fill(); ctx.stroke();
         }
-        // Blinking red central diode
+        ctx.fillStyle = '#334155';
+        ctx.beginPath(); ctx.arc(0, 0, s * 0.75, 0, TAU); ctx.fill(); ctx.stroke();
         const blink = Math.sin(this.time * 10) > 0;
-        ctx.fillStyle = blink ? '#ff0054' : '#640d14';
-        ctx.shadowColor = '#ff0054';
-        ctx.shadowBlur = blink ? 10 : 0;
-        ctx.beginPath(); ctx.arc(0, 0, s * 0.35, 0, TAU); ctx.fill();
-        ctx.shadowBlur = 0;
+        ctx.fillStyle = blink ? '#facc15' : '#ef4444';
+        ctx.beginPath(); ctx.arc(0, 0, s * 0.36, 0, TAU); ctx.fill(); ctx.stroke();
         break;
       }
 
       default:
         ctx.fillStyle = col;
-        this.rr(-s, -s, s * 2, s * 2, s * 0.2); ctx.fill();
+        ctx.strokeStyle = '#000000';
+        ctx.lineWidth = lw;
+        ctx.beginPath(); ctx.roundRect(-s, -s, s * 2, s * 2, s * 0.2); ctx.fill(); ctx.stroke();
         break;
     }
     ctx.restore();
   }
 
-  /* --------------------------------------------------- Cybernetic Turbo Boost HUD Button */
+  /* --------------------------------------------------- Chunky Weebl Arcade Boost Button */
   drawBoostButton(ctx, W, H) {
     const bx = W - 46;
     const by = H - 118;
-    const r = 26;
+    const r = 28;
     const h = this.hole;
     const canBoost = h.r > 16.5;
 
     ctx.save();
+    // Hard offset black drop shadow matching Lord Brim UI Chrome
+    ctx.fillStyle = '#000000';
+    ctx.beginPath();
+    ctx.arc(bx, by + 4.5, r, 0, TAU);
+    ctx.fill();
+
+    const grad = ctx.createLinearGradient(bx, by - r, bx, by + r);
     if (this.boosting) {
-      // Fiery golden active boost glow
-      const g = ctx.createRadialGradient(bx, by, r * 0.2, bx, by, r * 1.4);
-      g.addColorStop(0, 'rgba(255, 209, 102, 0.95)');
-      g.addColorStop(1, 'rgba(255, 0, 84, 0.4)');
-      ctx.fillStyle = g;
-      ctx.beginPath(); ctx.arc(bx, by, r * 1.25, 0, TAU); ctx.fill();
-
-      ctx.strokeStyle = '#ffd166';
-      ctx.lineWidth = 3;
-      ctx.beginPath(); ctx.arc(bx, by, r, 0, TAU); ctx.stroke();
+      grad.addColorStop(0, '#fb923c');
+      grad.addColorStop(1, '#dc2626');
+    } else if (canBoost) {
+      grad.addColorStop(0, '#fde047');
+      grad.addColorStop(0.55, '#facc15');
+      grad.addColorStop(1, '#f97316');
     } else {
-      // Sleek glassmorphism button
-      ctx.fillStyle = canBoost ? 'rgba(12, 18, 36, 0.88)' : 'rgba(20, 20, 30, 0.5)';
-      ctx.beginPath(); ctx.arc(bx, by, r, 0, TAU); ctx.fill();
-
-      ctx.strokeStyle = canBoost ? '#25e6ff' : 'rgba(255, 255, 255, 0.25)';
-      ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.arc(bx, by, r, 0, TAU); ctx.stroke();
+      grad.addColorStop(0, '#e2e8f0');
+      grad.addColorStop(1, '#94a3b8');
     }
 
-    ctx.fillStyle = this.boosting ? '#ffffff' : canBoost ? '#25e6ff' : 'rgba(255, 255, 255, 0.4)';
-    ctx.font = '900 13px Outfit, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText('⚡', bx, by - 5);
+    ctx.fillStyle = grad;
+    ctx.strokeStyle = '#000000';
+    ctx.lineWidth = 3.4;
+    ctx.beginPath();
+    ctx.arc(bx, by, r, 0, TAU);
+    ctx.fill();
+    ctx.stroke();
 
-    ctx.font = '800 8px Outfit, sans-serif';
-    ctx.fillText('BOOST', bx, by + 9);
+    // Sharp white curved gloss highlight on upper-left rim
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.78)';
+    ctx.lineWidth = 3;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.arc(bx, by, r - 6, Math.PI * 1.12, Math.PI * 1.56);
+    ctx.stroke();
 
+    drawComicText(
+      ctx,
+      '⚡',
+      bx,
+      by - 7,
+      '900 16px "Fredoka", sans-serif',
+      canBoost ? '#ffffff' : '#cbd5e1',
+      { strokeWidth: 3.4 },
+    );
+    drawComicText(
+      ctx,
+      'BOOST',
+      bx,
+      by + 10,
+      '900 9.5px "Fredoka", sans-serif',
+      '#ffffff',
+      { strokeWidth: 3.2 },
+    );
     ctx.restore();
   }
 }
 
 function pickColor(kind, seed) {
   const p = pseudoRandom(seed);
-  if (kind === 'electricSubstation') return '#ffd166';
-  if (kind === 'voidMine') return '#ff0054';
-  if (kind === 'sugarDrop') return pick(['#ff3366', '#06d6a0', '#ffbe0b', '#4cc9f0', '#9b5de5', '#ff70a6'], p);
-  if (kind === 'sweetWrapper') return pick(['#ff0054', '#7209b7', '#f72585', '#4361ee', '#ffd166'], p);
-  if (kind === 'sodaCan') return pick(['#e63946', '#3a86ff', '#52b788', '#ff70a6', '#ffbe0b'], p);
-  if (kind === 'pigeon') return '#adb5bd';
-  if (kind === 'flowerPot') return pick(['#ff4b5c', '#ffd166', '#ff70a6', '#7209b7'], p);
+  if (kind === 'electricSubstation') return '#facc15';
+  if (kind === 'voidMine') return '#ef4444';
+  if (kind === 'sugarDrop') return pick(['#fb7185', '#22c55e', '#facc15', '#38bdf8', '#c084fc', '#fb923c'], p);
+  if (kind === 'sweetWrapper') return pick(['#ef4444', '#a855f7', '#ec4899', '#3b82f6', '#facc15'], p);
+  if (kind === 'sodaCan') return pick(['#ef4444', '#38bdf8', '#22c55e', '#ec4899', '#facc15'], p);
+  if (kind === 'pigeon') return '#cbd5e1';
+  if (kind === 'flowerPot') return pick(['#ef4444', '#facc15', '#ec4899', '#38bdf8'], p);
   if (kind === 'coffeeCup') return '#ffffff';
-  if (kind === 'streetSign') return pick(['#1d3557', '#e63946', '#2a9d8f'], p);
-  if (kind === 'cone') return '#ff8a3d';
-  if (kind === 'hydrant') return '#ff4b5c';
-  if (kind === 'trash') return '#4a4e69';
-  if (kind === 'barrel') return '#8b5a2b';
-  if (kind === 'ped') return pick(['#ff5b6e', '#3ddc84', '#25e6ff', '#ffd166', '#ff70a6'], p);
-  if (kind === 'car') return pick(['#ff5d73', '#4cc9f0', '#f9c74f', '#b388ff', '#ffffff'], p);
-  if (kind === 'taxi') return '#111111';
-  if (kind === 'cottage') return pick(['#f2cc8f', '#81b29a', '#bde0fe', '#f4a261'], p);
-  if (kind === 'townhouse') return pick(['#8b263e', '#78290f', '#a63a50', '#a37081'], p);
-  if (kind === 'donutShop') return '#ff99c8';
-  if (kind === 'apt') return pick(['#4361ee', '#3a0ca3', '#7209b7'], p);
-  if (kind === 'tower') return pick(['#4a4e69', '#22223b', '#6c7a89'], p);
-  if (kind === 'sky') return pick(['#0077b6', '#023e8a', '#03045e'], p);
-  if (kind === 'albertDock') return '#8b263e';
-  if (kind === 'liverBuilding') return '#4a5759';
-  if (kind === 'stJellyHall') return '#d6ccc2';
-  if (kind === 'stadium') return '#d90429';
-  if (kind === 'wheel') return '#e71d36';
-  if (kind === 'tree') return '#2d6a4f';
-  return '#2bb673';
+  if (kind === 'streetSign') return pick(['#2563eb', '#ef4444', '#16a34a'], p);
+  if (kind === 'cone') return '#f97316';
+  if (kind === 'hydrant') return '#ef4444';
+  if (kind === 'trash') return '#22c55e';
+  if (kind === 'barrel') return '#b45309';
+  if (kind === 'ped') return pick(['#ef4444', '#22c55e', '#38bdf8', '#facc15', '#ec4899'], p);
+  if (kind === 'car') return pick(['#ef4444', '#38bdf8', '#facc15', '#a855f7', '#22c55e'], p);
+  if (kind === 'taxi') return '#facc15';
+  if (kind === 'shed') return pick(['#facc15', '#2dd4bf', '#fb923c', '#f87171'], p);
+  if (kind === 'cottage') return pick(['#fda4af', '#fef3c7', '#7dd3fc', '#86efac'], p);
+  if (kind === 'warehouse') return pick(['#ea580c', '#60a5fa', '#cbd5e1'], p);
+  if (kind === 'townhouse') return pick(['#fb7185', '#fb923c', '#4ade80', '#fef08a'], p);
+  if (kind === 'donutShop') return '#f472b6';
+  if (kind === 'cavernClub') return '#fb7185';
+  if (kind === 'apt') return pick(['#fb923c', '#60a5fa', '#34d399', '#f472b6'], p);
+  if (kind === 'tower') return pick(['#60a5fa', '#38bdf8', '#a78bfa', '#34d399'], p);
+  if (kind === 'sky') return pick(['#38bdf8', '#60a5fa', '#c084fc', '#fb7185'], p);
+  if (kind === 'albertDock') return '#ea580c';
+  if (kind === 'liverBuilding') return '#fcd34d';
+  if (kind === 'stJellyHall') return '#fef3c7';
+  if (kind === 'stadium') return '#ef4444';
+  if (kind === 'wheel') return '#facc15';
+  if (kind === 'tree') return '#22c55e';
+  return '#22c55e';
 }
 
 function pick(arr, val) {
