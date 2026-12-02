@@ -1,6 +1,6 @@
 # Privacy Policy for Jelly Bean: 60s Challenge
 
-**Last Updated & Effective Date:** November 2, 2026  
+**Last Updated & Effective Date:** December 2, 2026  
 **Application Name:** Jelly Bean: 60s Challenge  
 **Package Identifier:** `com.jellybean.challenge`  
 
@@ -100,5 +100,5 @@ We may periodically update this Privacy Policy. Any updates will be posted here 
 If you have any questions, suggestions, or concerns regarding this Privacy Policy or the Game's privacy practices, please contact us at:
 
 - **Developer:** Jelly Bean Studios
-- **Email:** `support@jellybeangame.com`  
-- **Project Repository:** `https://github.com/Eggwi/game-reels`
+- **Email:** `jellybeanzgame@gmail.com`  
+- **Project Repository:** `https://github.com/Inglesbyb/JellyBeanChallenge`

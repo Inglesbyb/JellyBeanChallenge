@@ -108,7 +108,7 @@ function drawComicText(ctx, text, x, y, font, fill = '#ffffff', opts = {}) {
 export class CrossyRoad extends Game {
   static meta = {
     id: 'crossy-road',
-    title: 'Crossy Hopper',
+    title: 'Traffic Bean Hop',
     icon: '🚗',
     hint: 'TAP or UP to hop forward · SWIPE/ARROWS to dodge traffic · RIDE logs across the canal!',
     baseLikes: 2180,

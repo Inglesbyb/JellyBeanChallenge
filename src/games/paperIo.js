@@ -94,7 +94,7 @@ const COLOR_LUT = new Uint32Array([
 export class PaperIo extends Game {
   static meta = {
     id: 'paper-turf',
-    title: 'Paper Turf',
+    title: 'Zone Turf',
     icon: '🗺️',
     hint: 'STEER with Arrows/WASD or DRAG · slice enemy trails & conquer the map!',
     baseLikes: 6420,

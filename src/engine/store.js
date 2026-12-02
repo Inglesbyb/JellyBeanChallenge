@@ -134,6 +134,10 @@ function normalizeCollectiblesState(raw, worlds) {
   if (worlds?.nodes?.['1-6']?.cleared || worlds?.world2Unlocked) {
     col.unlockedComics.ending_comic = true;
   }
+  const w1Stars = WORLD_1_NODES.reduce((sum, n) => sum + Math.min(3, Math.max(0, worlds?.nodes?.[n.id]?.stars || 0)), 0);
+  if (w1Stars >= 10) {
+    col.unlockedComics.david_hasselgoth_comic = true;
+  }
   return col;
 }
 
@@ -340,6 +344,7 @@ export const store = {
     if (clearState) {
       delete this.data.games[id];
     }
+    if (next >= 2) this.unlockComic('lies_fish_comic');
     this.save();
     return next;
   },
@@ -583,6 +588,10 @@ export const store = {
         unlockedComicId = 'ending_comic';
       }
     }
+    const w1Stars = this.getWorld1Stars();
+    if (w1Stars >= 10 && this.unlockComic('david_hasselgoth_comic') && !unlockedComicId) {
+      unlockedComicId = 'david_hasselgoth_comic';
+    }
     const comicJustUnlocked = Boolean(unlockedComicId);
 
     if (bonusRP > 0) {
@@ -590,7 +599,7 @@ export const store = {
     }
 
     // Update Star Hunter quest if active
-    this.recordQuestProgress('world1Stars', this.getWorld1Stars());
+    this.recordQuestProgress('world1Stars', w1Stars);
     this.save();
 
     return {
@@ -758,12 +767,14 @@ export const store = {
       this.quests.active = nextSlots;
     }
 
+    const unlockedComicId = this.unlockComic('paris_holiday_comic') ? 'paris_holiday_comic' : null;
     this.save();
     return {
       quest: item,
       rewardRP: item.rewardRP,
       setCompleted,
       multiplier: this.getQuestMultiplier(),
+      unlockedComicId,
     };
   },
 

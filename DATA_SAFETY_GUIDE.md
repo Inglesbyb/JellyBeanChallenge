@@ -2,7 +2,7 @@
 
 **Application:** Jelly Bean: 60s Challenge  
 **Package:** `com.jellybean.challenge`  
-**Privacy Policy URL:** `https://eggwi.github.io/game-reels/privacy.html` (or your custom domain/GitHub Pages URL)  
+**Privacy Policy URL:** `https://inglesbyb.github.io/JellyBeanChallenge/privacy.html` (or your custom domain/GitHub Pages URL)  
 
 When publishing **Jelly Bean: 60s Challenge** in Google Play Console under **Policy > Data Safety** and **App Content**, use the exact answers below to pass automated and manual Google Play Store compliance reviews without rejection.
 
@@ -74,5 +74,5 @@ When publishing **Jelly Bean: 60s Challenge** in Google Play Console under **Pol
 
 Enter your hosted Privacy Policy URL in the Google Play Console under:
 **Policy > Privacy Policy > Privacy Policy URL**
-- Example: `https://raw.githubusercontent.com/Eggwi/game-reels/main/public/privacy.html` or your hosted GitHub Pages / web URL.
+- Example: `https://raw.githubusercontent.com/Inglesbyb/JellyBeanChallenge/main/public/privacy.html` or your hosted GitHub Pages / web URL.
 - The policy is also bundled offline inside the app at `/privacy.html` and available directly in the Settings modal.

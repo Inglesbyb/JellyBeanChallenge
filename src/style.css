@@ -6,6 +6,7 @@
   src: url('/fonts/bangers-latin-ext.woff2') format('woff2');
   unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
 }
+
 @font-face {
   font-family: 'Bangers';
   font-style: normal;
@@ -14,6 +15,7 @@
   src: url('/fonts/bangers-latin.woff2') format('woff2');
   unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
+
 @font-face {
   font-family: 'Fredoka';
   font-style: normal;
@@ -23,6 +25,7 @@
   src: url('/fonts/fredoka-700-ext.woff2') format('woff2');
   unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
 }
+
 @font-face {
   font-family: 'Fredoka';
   font-style: normal;
@@ -32,6 +35,7 @@
   src: url('/fonts/fredoka-700-latin.woff2') format('woff2');
   unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
+
 @font-face {
   font-family: 'Outfit';
   font-style: normal;
@@ -40,6 +44,7 @@
   src: url('/fonts/outfit-latin-ext.woff2') format('woff2');
   unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
 }
+
 @font-face {
   font-family: 'Outfit';
   font-style: normal;
@@ -702,8 +707,15 @@ body {
 }
 
 @keyframes gestureBob {
-  0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(-3px); }
+
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+
+  50% {
+    transform: translateY(-3px);
+  }
 }
 
 .riw-deltas {
@@ -3383,8 +3395,15 @@ body {
 }
 
 @keyframes navDotPulse {
-  0%, 100% { transform: scale(1); }
-  50% { transform: scale(1.18); }
+
+  0%,
+  100% {
+    transform: scale(1);
+  }
+
+  50% {
+    transform: scale(1.18);
+  }
 }
 
 /* --- World 1 Mario Diorama Map (#worldMapOverlay) --- */
@@ -4113,6 +4132,7 @@ body {
 }
 
 .swc-comic-notice {
+  margin-top: 0.35em;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -4534,6 +4554,10 @@ body {
   white-space: nowrap;
 }
 
+.comic-caption.centered {
+  text-align: center;
+}
+
 .comic-caption.left-tag {
   top: 2%;
   left: 2.4%;
@@ -4664,6 +4688,13 @@ body {
   border-radius: 3.2cqi;
   font-size: 2.75cqi;
   line-height: 1.18;
+}
+
+.comic-bubble.compact-bedroom {
+  padding: 1.5cqi 2.2cqi;
+  border-radius: 3.2cqi;
+  font-size: 2.85cqi;
+  line-height: 1.2;
 }
 
 .comic-bubble.compact-ellipsis {
@@ -5191,6 +5222,7 @@ a:focus-visible {
 }
 
 @media (prefers-reduced-motion: reduce) {
+
   *,
   *::before,
   *::after {
@@ -5199,4 +5231,188 @@ a:focus-visible {
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+}
+
+/* Monetization: Ad-Free VIP Pass & Rewarded Revive / 2x RP Controls */
+#menu.plaza-theme .plaza-adfree-btn {
+  background: linear-gradient(180deg, #fde047 0%, #f59e0b 100%);
+  color: #451a03;
+  border: 2.8px solid #000000;
+  box-shadow: 0 2.5px 0 #000000;
+  border-radius: 999px;
+  padding: 0.22em 0.62em;
+  font-family: 'Fredoka', 'Outfit', sans-serif;
+  font-weight: 900;
+  font-size: 0.72em;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3em;
+  cursor: pointer;
+}
+
+#menu.plaza-theme .plaza-adfree-btn.is-vip {
+  background: linear-gradient(180deg, #86efac 0%, #22c55e 100%);
+  color: #052e16;
+}
+
+#menu.plaza-theme .plaza-adfree-btn:active {
+  transform: translateY(1.5px);
+  box-shadow: 0 1px 0 #000000;
+}
+
+.summary-perk-row {
+  width: 100%;
+  display: flex;
+  gap: 0.5em;
+  justify-content: center;
+}
+
+.summary-perk-btn {
+  flex: 1;
+  padding: 0.54em 0.68em;
+  border-radius: 1em;
+  border: 3px solid #000000;
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.48), 0 3.5px 0 #000000;
+  font-family: 'Fredoka', 'Outfit', sans-serif;
+  font-size: 0.84em;
+  font-weight: 900;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+}
+
+.summary-perk-btn.revive {
+  background: linear-gradient(180deg, #fda4af 0%, #f43f5e 100%);
+  color: #ffffff;
+  -webkit-text-stroke: 2.4px #000000;
+  paint-order: stroke fill;
+}
+
+.summary-perk-btn.double {
+  background: linear-gradient(180deg, #7dd3fc 0%, #0284c7 100%);
+  color: #ffffff;
+  -webkit-text-stroke: 2.4px #000000;
+  paint-order: stroke fill;
+}
+
+.summary-perk-btn:active {
+  transform: translateY(2px);
+  box-shadow: 0 1.5px 0 #000000;
+}
+
+.summary-adfree-btn {
+  width: 100%;
+  padding: 0.5em 0.9em;
+  border-radius: 999px;
+  border: 2.8px solid #000000;
+  background: linear-gradient(180deg, #fde047 0%, #f59e0b 100%);
+  box-shadow: inset 0 -2px 0 #d97706, 0 3px 0 #000000;
+  color: #451a03;
+  font-family: 'Fredoka', 'Outfit', sans-serif;
+  font-size: 0.82em;
+  font-weight: 900;
+  letter-spacing: 0.03em;
+  cursor: pointer;
+}
+
+.summary-adfree-btn:active {
+  transform: translateY(1.5px);
+  box-shadow: 0 1px 0 #000000;
+}
+
+.setting-link-btn.is-vip {
+  background: linear-gradient(180deg, #86efac 0%, #22c55e 100%);
+  color: #052e16;
+  border-color: #000000;
+}
+
+/* Monetization: Ad-Free VIP Pass & Rewarded Revive / 2x RP Controls */
+#menu.plaza-theme .plaza-adfree-btn {
+  background: linear-gradient(180deg, #fde047 0%, #f59e0b 100%);
+  color: #451a03;
+  border: 2.8px solid #000000;
+  box-shadow: 0 2.5px 0 #000000;
+  border-radius: 999px;
+  padding: 0.22em 0.62em;
+  font-family: 'Fredoka', 'Outfit', sans-serif;
+  font-weight: 900;
+  font-size: 0.72em;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3em;
+  cursor: pointer;
+}
+
+#menu.plaza-theme .plaza-adfree-btn.is-vip {
+  background: linear-gradient(180deg, #86efac 0%, #22c55e 100%);
+  color: #052e16;
+}
+
+#menu.plaza-theme .plaza-adfree-btn:active {
+  transform: translateY(1.5px);
+  box-shadow: 0 1px 0 #000000;
+}
+
+.summary-perk-row {
+  width: 100%;
+  display: flex;
+  gap: 0.5em;
+  justify-content: center;
+}
+
+.summary-perk-btn {
+  flex: 1;
+  padding: 0.54em 0.68em;
+  border-radius: 1em;
+  border: 3px solid #000000;
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.48), 0 3.5px 0 #000000;
+  font-family: 'Fredoka', 'Outfit', sans-serif;
+  font-size: 0.84em;
+  font-weight: 900;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+}
+
+.summary-perk-btn.revive {
+  background: linear-gradient(180deg, #fda4af 0%, #f43f5e 100%);
+  color: #ffffff;
+  -webkit-text-stroke: 2.4px #000000;
+  paint-order: stroke fill;
+}
+
+.summary-perk-btn.double {
+  background: linear-gradient(180deg, #7dd3fc 0%, #0284c7 100%);
+  color: #ffffff;
+  -webkit-text-stroke: 2.4px #000000;
+  paint-order: stroke fill;
+}
+
+.summary-perk-btn:active {
+  transform: translateY(2px);
+  box-shadow: 0 1.5px 0 #000000;
+}
+
+.summary-adfree-btn {
+  width: 100%;
+  padding: 0.5em 0.9em;
+  border-radius: 999px;
+  border: 2.8px solid #000000;
+  background: linear-gradient(180deg, #fde047 0%, #f59e0b 100%);
+  box-shadow: inset 0 -2px 0 #d97706, 0 3px 0 #000000;
+  color: #451a03;
+  font-family: 'Fredoka', 'Outfit', sans-serif;
+  font-size: 0.82em;
+  font-weight: 900;
+  letter-spacing: 0.03em;
+  cursor: pointer;
+}
+
+.summary-adfree-btn:active {
+  transform: translateY(1.5px);
+  box-shadow: 0 1px 0 #000000;
+}
+
+.setting-link-btn.is-vip {
+  background: linear-gradient(180deg, #86efac 0%, #22c55e 100%);
+  color: #052e16;
+  border-color: #000000;
 }

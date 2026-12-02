@@ -196,7 +196,7 @@ const FONT_BADGE = "900 12px 'Fredoka', 'Outfit', sans-serif";
 export class SubwaySurfers extends Game {
   static meta = {
     id: 'subway-surfers',
-    title: 'Subway Bean Surfers',
+    title: 'Rail Dash Runners',
     icon: '🚇',
     hint: 'SWIPE Left/Right to dodge trains · Up to jump · Down to slide! Double tap for Surfboard!',
     baseLikes: 8240,

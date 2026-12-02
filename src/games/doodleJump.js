@@ -130,7 +130,7 @@ function drawComicText(ctx, text, x, y, font, fill = '#ffffff', opts = {}) {
 export class DoodleJump extends Game {
   static meta = {
     id: 'doodle-jump',
-    title: 'Doodle Bean Jump',
+    title: 'Spring Bean Hop',
     icon: '🦘',
     hint: 'A/D or DRAG to steer · BOUNCE on platforms · TAP to shoot monsters · grab Jetpacks!',
     baseLikes: 5840,

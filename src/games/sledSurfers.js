@@ -47,7 +47,7 @@ function getTrackCenter(z) {
 export class SledSurfers extends Game {
   static meta = {
     id: 'sled-surfers',
-    title: 'Sled Surfers',
+    title: 'Snow Slide Blitz',
     icon: '🛷',
     hint: 'DRAG Left/Right to BANK · Hit RAMPS for AIR TIME · FLIP in mid-air for BOOST!',
     baseLikes: 9180,

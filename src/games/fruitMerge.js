@@ -425,7 +425,7 @@ function getFruitBodyStamp(tier) {
 export class FruitMerge extends Game {
   static meta = {
     id: 'fruit-merge',
-    title: 'Jelly Suika',
+    title: 'Candy Drop Merge',
     icon: '🍉',
     hint: 'DRAG to aim · RELEASE to drop · merge matching confectionery · shake to unjam!',
     baseLikes: 4120,

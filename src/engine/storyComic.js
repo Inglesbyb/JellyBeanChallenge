@@ -93,6 +93,58 @@ export const COMIC_COLLECTIBLES = [
     unlockedByDefault: false,
     unlockHint: 'Defeat Lord Brim (1-6)',
   },
+  {
+    id: 'breakup_call_comic',
+    issueNumber: 'ISSUE #08',
+    tag: 'BONUS STILL',
+    title: 'THE 2AM BREAKUP CALL',
+    description: "Staring at the ceiling at 3AM after the worst breakup phone call in history…",
+    lockedDescription: 'Complete a run in Endless Mode (unlocked after beating 1-6) to unlock this comic in Collectables!',
+    cover: '/assets/story/breakup_call_01.jpg',
+    panelCountLabel: '1 PANEL · COMIC STILL',
+    scope: 'breakup_call',
+    unlockedByDefault: false,
+    unlockHint: 'Play Endless Mode',
+  },
+  {
+    id: 'paris_holiday_comic',
+    issueNumber: 'ISSUE #09',
+    tag: 'BONUS STILL',
+    title: 'HOLIDAY ROMANCE',
+    description: 'King Jelly is trying his luck in Paris with zero French and full Google Translate confidence!',
+    lockedDescription: 'Complete and claim any Quest in the Quests tab to unlock this comic in Collectables!',
+    cover: '/assets/story/paris_holiday_01.jpg',
+    panelCountLabel: '1 PANEL · COMIC STILL',
+    scope: 'paris_holiday',
+    unlockedByDefault: false,
+    unlockHint: 'Claim any Quest',
+  },
+  {
+    id: 'lies_fish_comic',
+    issueNumber: 'ISSUE #10',
+    tag: 'BONUS STILL',
+    title: 'LIES & FISH',
+    description: 'Everything reminds him of her… even the broken neon Petco sign at 3AM.',
+    lockedDescription: 'Survive or clear any 60s reel to reach Prestige 2 and unlock this comic in Collectables!',
+    cover: '/assets/story/lies_fish_01.jpg',
+    panelCountLabel: '1 PANEL · COMIC STILL',
+    scope: 'lies_fish',
+    unlockedByDefault: false,
+    unlockHint: 'Reach Prestige 2',
+  },
+  {
+    id: 'david_hasselgoth_comic',
+    issueNumber: 'ISSUE #11',
+    tag: 'BONUS STILL',
+    title: 'DAVID HASSELGOTH',
+    description: 'King Jelly hits the beach in full Baywatch trunks just to terrorize the local emos!',
+    lockedDescription: 'Earn 10 Stars across World 1 stages to unlock this comic in Collectables!',
+    cover: '/assets/story/david_hasselgoth_01.jpg',
+    panelCountLabel: '1 PANEL · COMIC STILL',
+    scope: 'david_hasselgoth',
+    unlockedByDefault: false,
+    unlockHint: 'Earn 10 World 1 Stars',
+  },
 ];
 
 export const STORY_PANELS = [
@@ -544,22 +596,123 @@ export const KARATE_PICKUP_PANELS = [
   },
 ];
 
+export const BREAKUP_CALL_PANELS = [
+  {
+    id: 1,
+    section: 'breakup_call',
+    art: '/assets/story/breakup_call_01.jpg',
+    cue: 'ambush',
+    shake: false,
+    caption: "3AM IN KING JELLY'S BEDROOM…",
+    captionStyle: 'compact-line centered',
+    bubbles: [
+      {
+        speaker: 'KING JELLY BEAN',
+        role: 'hero',
+        text: "She didn't just break up with me. She called me with her new fella and he farted &amp; they laughed &amp; said it was me who farted",
+        style: 'compact-bedroom tail-bc',
+        top: '12.5%',
+        left: '5%',
+        right: '5%',
+      },
+    ],
+    sfx: [],
+    rules: [],
+  },
+];
+
+export const PARIS_HOLIDAY_PANELS = [
+  {
+    id: 1,
+    section: 'paris_holiday',
+    art: '/assets/story/paris_holiday_01.jpg',
+    cue: 'sunny',
+    shake: false,
+    caption: 'KING JELLY IS TRYING HIS LUCK WHILE ON HOLIDAY',
+    captionStyle: 'compact-line centered',
+    bubbles: [],
+    sfx: [],
+    rules: [],
+  },
+];
+
+export const LIES_FISH_PANELS = [
+  {
+    id: 1,
+    section: 'lies_fish',
+    art: '/assets/story/lies_fish_01.jpg',
+    cue: 'ambush',
+    shake: false,
+    caption: 'KING JELLY OUT FOR A 3AM WALK TO CLEAR HIS HEAD…',
+    captionStyle: 'compact-line centered',
+    bubbles: [
+      {
+        speaker: 'KING JELLY BEAN',
+        role: 'hero',
+        text: 'Everything reminds me of her…',
+        style: 'compact-split tail-lc',
+        top: '63.5%',
+        left: '46%',
+        right: '4%',
+      },
+    ],
+    sfx: [],
+    rules: [],
+  },
+];
+
+export const DAVID_HASSELGOTH_PANELS = [
+  {
+    id: 1,
+    section: 'david_hasselgoth',
+    art: '/assets/story/david_hasselgoth_01.jpg',
+    cue: 'sunny',
+    shake: false,
+    caption: 'KING JELLY HAS GONE TO BULLY EMOS AT THE BEACH',
+    captionStyle: 'compact-line centered',
+    bubbles: [
+      {
+        speaker: 'KING JELLY BEAN',
+        role: 'hero',
+        text: 'Call me David Hasselgoth',
+        style: 'compact-hero tail-bc',
+        top: '12.2%',
+        left: '5%',
+        width: '52%',
+      },
+    ],
+    sfx: [],
+    rules: [],
+  },
+];
+
 export const HOWTO_START_INDEX = 4;
+
+const BONUS_PANELS_BY_SCOPE = {
+  pub_call: PUB_CALL_PANELS,
+  queen_40th: QUEEN_40TH_PANELS,
+  klarna_pizza: KLARNA_PIZZA_PANELS,
+  asbo_prep: ASBO_PREP_PANELS,
+  karate_pickup: KARATE_PICKUP_PANELS,
+  breakup_call: BREAKUP_CALL_PANELS,
+  paris_holiday: PARIS_HOLIDAY_PANELS,
+  lies_fish: LIES_FISH_PANELS,
+  david_hasselgoth: DAVID_HASSELGOTH_PANELS,
+};
+
+const BONUS_TITLES_BY_SCOPE = Object.fromEntries(
+  COMIC_COLLECTIBLES.filter((c) => c.scope in BONUS_PANELS_BY_SCOPE).map((c) => [c.scope, c.title]),
+);
 
 function getPanelsForScope(scope) {
   if (scope === 'ending') return ENDING_PANELS;
-  if (scope === 'pub_call') return PUB_CALL_PANELS;
-  if (scope === 'queen_40th') return QUEEN_40TH_PANELS;
-  if (scope === 'klarna_pizza') return KLARNA_PIZZA_PANELS;
-  if (scope === 'asbo_prep') return ASBO_PREP_PANELS;
-  if (scope === 'karate_pickup') return KARATE_PICKUP_PANELS;
-  return STORY_PANELS;
+  return BONUS_PANELS_BY_SCOPE[scope] || STORY_PANELS;
 }
 
 export class StoryComicDeck {
   constructor({ onComplete } = {}) {
     this.onComplete = onComplete;
-    this.scope = 'story'; // 'story' (1..6) | 'howto' (5..6) | 'ending' (1..5) | 'pub_call' | 'queen_40th' | 'klarna_pizza' | 'asbo_prep' | 'karate_pickup'
+    this.scope = 'story'; // 'story' (1..6) | 'howto' (5..6) | 'ending' (1..5) | bonus scopes in BONUS_PANELS_BY_SCOPE
     this.index = 0;
     this.lockUntilComplete = false;
     this._bound = false;
@@ -662,12 +815,12 @@ export class StoryComicDeck {
   }
 
   _resolveScope(scope) {
-    if (scope === 'story' || scope === 'ending' || scope === 'pub_call' || scope === 'queen_40th' || scope === 'klarna_pizza' || scope === 'asbo_prep' || scope === 'karate_pickup') return scope;
+    if (scope === 'story' || scope === 'ending' || scope in BONUS_PANELS_BY_SCOPE) return scope;
     return 'howto';
   }
 
   _isBonusScope(scope = this.scope) {
-    return scope === 'pub_call' || scope === 'queen_40th' || scope === 'klarna_pizza' || scope === 'asbo_prep' || scope === 'karate_pickup';
+    return Object.prototype.hasOwnProperty.call(BONUS_PANELS_BY_SCOPE, scope);
   }
 
   open({ scope = 'howto', lockUntilComplete = false } = {}) {
@@ -792,19 +945,8 @@ export class StoryComicDeck {
     if (this.el.title) {
       this.el.title.textContent = panel.section === 'ending'
         ? 'LORD BRIM VANQUISHED!'
-        : panel.section === 'pub_call'
-          ? "KING JELLY'S PUB CALL"
-          : panel.section === 'queen_40th'
-            ? "QUEEN BEAN'S 40TH GLOW-UP"
-            : panel.section === 'klarna_pizza'
-              ? "KING JELLY'S KLARNA PIZZA"
-              : panel.section === 'asbo_prep'
-                ? 'LOCAL TEENAGER PREP'
-                : panel.section === 'karate_pickup'
-                  ? 'KARATE PICKUP'
-                  : panel.section === 'howto'
-                    ? 'ARCADE RULES'
-                    : 'WHO ROBBED ME BIRD?!';
+        : BONUS_TITLES_BY_SCOPE[panel.section]
+          || (panel.section === 'howto' ? 'ARCADE RULES' : 'WHO ROBBED ME BIRD?!');
     }
     if (this.el.tabStory) {
       const isStory = this.scope === 'story';

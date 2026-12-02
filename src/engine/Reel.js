@@ -95,7 +95,7 @@ export class Reel {
           }
           return;
         }
-        if (scope === 'pub_call' || scope === 'queen_40th' || scope === 'klarna_pizza' || scope === 'asbo_prep' || scope === 'karate_pickup') {
+        if (!['story', 'howto', 'ending'].includes(scope)) {
           this.closeHowTo({ skipSound: true });
           if (returnToComics) {
             this.openComicsModal({ skipMarkSeen: true });
@@ -1269,8 +1269,11 @@ export class Reel {
       title = 'WIP CLEAR! ⭐';
       sub = `${winReason || 'Stage cleared!'} · PRESTIGE ${rankNow} NEXT`;
     } else {
+      const hadLiesFish = store.isComicUnlocked('lies_fish_comic');
       rankNow = store.promote(id, { clearState: completable });
-      sub = `${winReason || 'Stage cleared!'} · PRESTIGE ${rankNow} NEXT`;
+      const unlockedLiesFish = !hadLiesFish && store.isComicUnlocked('lies_fish_comic');
+      sub = `${winReason || 'Stage cleared!'} · PRESTIGE ${rankNow} NEXT${unlockedLiesFish ? ' · 📖 ISSUE #10 UNLOCKED!' : ''}`;
+      if (unlockedLiesFish) this.syncComicNotices();
       store.meta.global += rp;
       store.meta.cycleBase += rp;
       if (!completable) {
@@ -1326,7 +1329,10 @@ export class Reel {
       store.meta.global += rp;
       store.meta.cycleBase += rp;
       store.set(id, this.game.serialize(), this.game.score);
+      const hadLiesFish = store.isComicUnlocked('lies_fish_comic');
       nextPrestige = store.promote(id, { clearState: false });
+      this._unlockedLiesFishRound = !hadLiesFish && store.isComicUnlocked('lies_fish_comic');
+      if (this._unlockedLiesFishRound) this.syncComicNotices();
       store.meta.results[id] = 'survived';
       store.recordRoundSurvive(id, this.game.score, rp);
       store.recordRunProgress(store.meta.cycle, store.meta.global);
@@ -1339,7 +1345,9 @@ export class Reel {
 
     this.mode = 'secured';
     this.holdT = 1.0;
-    this.banner('60s SURVIVED! ✓', `+${rp.toLocaleString()} PTS · PRESTIGE ${nextPrestige} NEXT`, 'ok');
+    const bonusComicNote = this._unlockedLiesFishRound ? ' · 📖 ISSUE #10 UNLOCKED!' : '';
+    this._unlockedLiesFishRound = false;
+    this.banner('60s SURVIVED! ✓', `+${rp.toLocaleString()} PTS · PRESTIGE ${nextPrestige} NEXT${bonusComicNote}`, 'ok');
     this.flash('ok');
     sounds.survive();
     haptics.success();
@@ -1572,20 +1580,7 @@ export class Reel {
             bannerEl.textContent = `${need.toLocaleString()} PTS TO CLEAR`;
           }
         }
-        const comicNoticeBtn = $('#sumComicNoticeBtn');
-        if (comicNoticeBtn) {
-          const unlockedComic = wRes.unlockedComicId
-            ? COMIC_COLLECTIBLES.find((c) => c.id === wRes.unlockedComicId)
-            : null;
-          const showNotice = Boolean(unlockedComic && !store.collectibles.seenComics?.[unlockedComic.id]);
-          comicNoticeBtn.classList.toggle('hidden', !showNotice);
-          if (showNotice) {
-            comicNoticeBtn.textContent = `📖 NEW COMIC: ${unlockedComic.issueNumber} — TAP TO READ!`;
-            comicNoticeBtn.onclick = () => this.openComicById(unlockedComic.id, { returnToComics: false });
-          } else {
-            comicNoticeBtn.onclick = null;
-          }
-        }
+        this._renderSummaryComicNotice(wRes.unlockedComicId);
       }
 
       btnNext.textContent = '🗺️ WORLD 1 MAP';
@@ -1603,7 +1598,9 @@ export class Reel {
       summaryEl?.classList.remove('is-cleared');
       starsEl?.classList.add('hidden');
       if (worldBox) worldBox.classList.add('hidden');
-      $('#sumComicNoticeBtn')?.classList.add('hidden');
+
+      const endlessComicUnlocked = store.unlockComic('breakup_call_comic') ? 'breakup_call_comic' : null;
+      this._renderSummaryComicNotice(endlessComicUnlocked);
 
       $('#sumEyebrow').textContent = 'ENDLESS GAUNTLET';
       $('#sumTitle').textContent = 'RUN COMPLETE!';
@@ -1632,6 +1629,22 @@ export class Reel {
       this.openEndingComic({ lockUntilComplete: false });
     } else if (this.runType === 'world' && worldRes && (worldRes.nextUnlockedNode || worldRes.world2JustUnlocked || worldRes.comicJustUnlocked)) {
       this.openStageUnlockModal(worldRes);
+    }
+  }
+
+  _renderSummaryComicNotice(unlockedComicId) {
+    const comicNoticeBtn = $('#sumComicNoticeBtn');
+    if (!comicNoticeBtn) return;
+    const unlockedComic = unlockedComicId
+      ? COMIC_COLLECTIBLES.find((c) => c.id === unlockedComicId)
+      : null;
+    const showNotice = Boolean(unlockedComic && !store.collectibles.seenComics?.[unlockedComic.id]);
+    comicNoticeBtn.classList.toggle('hidden', !showNotice);
+    if (showNotice) {
+      comicNoticeBtn.textContent = `📖 NEW COMIC: ${unlockedComic.issueNumber} — TAP TO READ!`;
+      comicNoticeBtn.onclick = () => this.openComicById(unlockedComic.id, { returnToComics: false });
+    } else {
+      comicNoticeBtn.onclick = null;
     }
   }
 
@@ -2331,13 +2344,17 @@ export class Reel {
           sounds.survive();
           if (res.setCompleted) sounds.up();
           haptics.success();
-          this.banner(
-            res.setCompleted ? 'QUEST SET COMPLETE! ⚡' : 'QUEST CLAIMED! 📜',
-            res.setCompleted
+          const title = res.unlockedComicId
+            ? (res.setCompleted ? 'QUEST SET + NEW COMIC! 📖' : 'QUEST CLAIMED + NEW COMIC! 📖')
+            : (res.setCompleted ? 'QUEST SET COMPLETE! ⚡' : 'QUEST CLAIMED! 📜');
+          const msg = res.unlockedComicId
+            ? (res.setCompleted
+              ? `+${res.rewardRP} RP · Boost ×${res.multiplier.toFixed(1)} · Issue #09 unlocked in Comics!`
+              : `+${res.rewardRP} RP & Issue #09 "Holiday Romance" unlocked in Comics!`)
+            : (res.setCompleted
               ? `+${res.rewardRP} RP · Permanent Boost now ×${res.multiplier.toFixed(1)}!`
-              : `+${res.rewardRP} RP earned!`,
-            'ok',
-          );
+              : `+${res.rewardRP} RP earned!`);
+          this.banner(title, msg, 'ok');
           this.renderProfileUI();
           this.renderPlazaUI();
           this.renderWorldMapUI();
@@ -2811,18 +2828,12 @@ export class Reel {
       store.worlds.nodes = { '1-1': { unlocked: true, cleared: false, stars: 0, bestScore: 0 } };
       store.worlds.selectedNodeId = '1-1';
       store.worlds.world2Unlocked = false;
-      store.collectibles.unlockedComics.pub_call_comic = false;
-      store.collectibles.seenComics.pub_call_comic = false;
-      store.collectibles.unlockedComics.queen_40th_comic = false;
-      store.collectibles.seenComics.queen_40th_comic = false;
-      store.collectibles.unlockedComics.klarna_pizza_comic = false;
-      store.collectibles.seenComics.klarna_pizza_comic = false;
-      store.collectibles.unlockedComics.asbo_prep_comic = false;
-      store.collectibles.seenComics.asbo_prep_comic = false;
-      store.collectibles.unlockedComics.karate_pickup_comic = false;
-      store.collectibles.seenComics.karate_pickup_comic = false;
-      store.collectibles.unlockedComics.ending_comic = false;
-      store.collectibles.seenComics.ending_comic = false;
+      for (const c of COMIC_COLLECTIBLES) {
+        if (!c.unlockedByDefault) {
+          store.collectibles.unlockedComics[c.id] = false;
+          store.collectibles.seenComics[c.id] = false;
+        }
+      }
     } else {
       for (const n of WORLD_1_NODES) {
         const cur = store.worlds.nodes[n.id] || {};
