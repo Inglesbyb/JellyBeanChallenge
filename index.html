@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Jelly Bean: 60s Challenge — 21 Real 60-Second Arcade Mini-Games</title>
+    <meta
+      name="description"
+      content="Play 21 rapid-fire 60-second arcade mini-games starring King Jelly. Battle across the World 1 Overworld, unlock 11 story comics, and smash Lord Brim's Citadel — zero forced ads!"
+    />
+    <link rel="icon" type="image/png" href="./store/icon_512x512.png" />
+    <link rel="apple-touch-icon" href="./store/icon_512x512.png" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;700;800;900&display=swap" rel="stylesheet" />
+    <style>
+      :root {
+        --bg: #070914;
+        --panel: #11162b;
+        --ink: #f8fafc;
+        --muted: #cbd5e1;
+        --gold: #facc15;
+        --orange: #f97316;
+        --green: #22c55e;
+        --border: #000000;
+      }
+      * { box-sizing: border-box; margin: 0; padding: 0; }
+      body {
+        font-family: 'Outfit', system-ui, -apple-system, sans-serif;
+        background:
+          radial-gradient(900px 500px at 15% 0%, rgba(250, 204, 21, 0.16), transparent 60%),
+          radial-gradient(900px 500px at 85% 15%, rgba(34, 197, 94, 0.16), transparent 60%),
+          var(--bg);
+        color: var(--ink);
+        line-height: 1.55;
+      }
+      a { color: inherit; }
+      .wrap {
+        max-width: 1080px;
+        margin: 0 auto;
+        padding: 28px 20px 64px;
+      }
+      .nav {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        margin-bottom: 28px;
+        flex-wrap: wrap;
+      }
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        font-weight: 900;
+        font-size: 1.15rem;
+        text-decoration: none;
+      }
+      .brand img {
+        width: 48px;
+        height: 48px;
+        border-radius: 12px;
+        border: 3px solid #000;
+        box-shadow: 0 4px 0 #000;
+      }
+      .nav-links {
+        display: flex;
+        gap: 12px;
+        flex-wrap: wrap;
+      }
+      .pill-link {
+        text-decoration: none;
+        padding: 8px 16px;
+        border-radius: 999px;
+        background: rgba(255, 255, 255, 0.08);
+        border: 2px solid rgba(255, 255, 255, 0.14);
+        font-weight: 700;
+        font-size: 0.92rem;
+      }
+      .pill-link:hover { background: rgba(255, 255, 255, 0.15); }
+      .hero {
+        display: grid;
+        grid-template-columns: 1.05fr 0.95fr;
+        gap: 28px;
+        align-items: center;
+        background: var(--panel);
+        border: 4px solid #000;
+        border-radius: 28px;
+        padding: 28px;
+        box-shadow: 0 10px 0 #000, 0 24px 60px rgba(0, 0, 0, 0.55);
+      }
+      @media (max-width: 820px) {
+        .hero { grid-template-columns: 1fr; padding: 20px; }
+      }
+      .eyebrow {
+        display: inline-block;
+        background: var(--gold);
+        color: #000;
+        font-weight: 900;
+        font-size: 0.78rem;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        padding: 5px 12px;
+        border-radius: 999px;
+        border: 2px solid #000;
+        margin-bottom: 14px;
+      }
+      h1 {
+        font-size: clamp(2rem, 4.5vw, 3.1rem);
+        font-weight: 900;
+        line-height: 1.08;
+        margin-bottom: 14px;
+      }
+      h1 span { color: var(--gold); }
+      .lead {
+        color: var(--muted);
+        font-size: 1.06rem;
+        margin-bottom: 22px;
+      }
+      .cta-row {
+        display: flex;
+        gap: 12px;
+        flex-wrap: wrap;
+        margin-bottom: 16px;
+      }
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 13px 22px;
+        border-radius: 16px;
+        border: 3px solid #000;
+        font-weight: 900;
+        font-size: 1rem;
+        text-decoration: none;
+        box-shadow: 0 5px 0 #000;
+        transition: transform 0.1s ease;
+      }
+      .btn:hover { transform: translateY(-2px); }
+      .btn-play { background: var(--green); color: #052e16; }
+      .btn-sec { background: #1e293b; color: #f8fafc; }
+      .banner-img {
+        width: 100%;
+        border-radius: 18px;
+        border: 3px solid #000;
+        box-shadow: 0 6px 0 #000;
+        display: block;
+      }
+      .features {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+        gap: 16px;
+        margin: 34px 0;
+      }
+      .card {
+        background: var(--panel);
+        border: 3px solid #000;
+        border-radius: 20px;
+        padding: 20px;
+        box-shadow: 0 6px 0 #000;
+      }
+      .card h2 {
+        font-size: 1.15rem;
+        font-weight: 900;
+        color: var(--gold);
+        margin-bottom: 6px;
+      }
+      .card p { color: var(--muted); font-size: 0.95rem; }
+      .shots-title {
+        font-size: 1.5rem;
+        font-weight: 900;
+        margin-bottom: 16px;
+      }
+      .shots {
+        display: grid;
+        grid-template-columns: repeat(5, 1fr);
+        gap: 12px;
+        margin-bottom: 40px;
+      }
+      @media (max-width: 820px) {
+        .shots { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+      }
+      .shots img {
+        width: 100%;
+        border-radius: 16px;
+        border: 3px solid #000;
+        box-shadow: 0 6px 0 #000;
+        display: block;
+      }
+      footer {
+        border-top: 1px solid rgba(255, 255, 255, 0.12);
+        padding-top: 22px;
+        display: flex;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 14px;
+        color: var(--muted);
+        font-size: 0.92rem;
+      }
+      footer a { color: var(--gold); font-weight: 700; text-decoration: none; }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <nav class="nav">
+        <a class="brand" href="./">
+          <img src="./store/icon_512x512.png" alt="King Jelly App Icon" />
+          <span>Jelly Bean: 60s Challenge</span>
+        </a>
+        <div class="nav-links">
+          <a class="pill-link" href="./play/">Play Browser Demo</a>
+          <a class="pill-link" href="./privacy.html">Privacy Policy</a>
+          <a class="pill-link" href="mailto:jellybeanzgame@gmail.com">Support</a>
+        </div>
+      </nav>
+
+      <section class="hero">
+        <div>
+          <span class="eyebrow">No Fake Ads &bull; 21 Real Mini-Games</span>
+          <h1>60-Second <span>Arcade Chaos</span> Starring King Jelly</h1>
+          <p class="lead">
+            Survive 21 rapid-fire micro-games, conquer the 6-stage World 1 Overworld, unlock 11 story comic issues, and smash Lord Brim's Citadel to open Endless Gauntlet.
+          </p>
+          <div class="cta-row">
+            <a class="btn btn-play" href="./play/">Play in Browser &rarr;</a>
+            <a class="btn btn-sec" href="./privacy.html">Privacy Policy</a>
+          </div>
+          <p style="font-size:0.88rem;color:#94a3b8;">Android Google Play v1.1.0 release queued &bull; Contact: <a href="mailto:jellybeanzgame@gmail.com" style="color:#facc15;">jellybeanzgame@gmail.com</a></p>
+        </div>
+        <div>
+          <img class="banner-img" src="./store/feature_graphic_1024x500.png" alt="Jelly Bean: 60s Challenge Feature Banner" />
+        </div>
+      </section>
+
+      <section class="features">
+        <div class="card">
+          <h2>21 Playable Mini-Games</h2>
+          <p>Void Eater, Tower Slice, Jelly Reef, Brick Buster, Crowd Gates, Helix Dash, and 15 more real arcade rounds.</p>
+        </div>
+        <div class="card">
+          <h2>World 1 Overworld</h2>
+          <p>6 stages from 1-1 Snack Street to 1-6 Lord Brim's Citadel Boss with star goals and Endless unlock.</p>
+        </div>
+        <div class="card">
+          <h2>11 Unlockable Comics</h2>
+          <p>Earn stars, beat stages, claim quests, and collect original illustrated King Jelly story issues.</p>
+        </div>
+        <div class="card">
+          <h2>Privacy First</h2>
+          <p>100% local progress on your device with zero forced video interruptions and transparent data safety.</p>
+        </div>
+      </section>
+
+      <h2 class="shots-title">Inside v1.1.0</h2>
+      <section class="shots">
+        <img src="./store/screenshots/shot1_world1_map.png" alt="World 1 Overworld Map" />
+        <img src="./store/screenshots/shot2_tower_slice.png" alt="60-Second Arcade Action" />
+        <img src="./store/screenshots/shot3_boss_citadel.png" alt="Stage 1-6 Lord Brim Boss Finale" />
+        <img src="./store/screenshots/shot4_arcade_21_games.png" alt="21 Real Mini-Games" />
+        <img src="./store/screenshots/shot5_stage_clear_comics.png" alt="Stage Cleared and Unlockable Comics" />
+      </section>
+
+      <footer>
+        <span>&copy; 2026 Jelly Bean: 60s Challenge (@jellybeanzgame)</span>
+        <span>
+          <a href="./play/">Play Demo</a> &middot;
+          <a href="./privacy.html">Privacy Policy</a> &middot;
+          <a href="mailto:jellybeanzgame@gmail.com">jellybeanzgame@gmail.com</a>
+        </span>
+      </footer>
+    </div>
+  </body>
+</html>
