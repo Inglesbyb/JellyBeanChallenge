@@ -107,10 +107,10 @@ All Google Play Store graphic assets are pre-generated and located in the projec
 | **App Icon** | [`store_assets/icon_512x512.png`](file:///C:/Users/Eggwi/.gemini/antigravity-ide/scratch/game-reels/store_assets/icon_512x512.png) | $512 \times 512$ px | 32-bit PNG | Main Store Listing Icon |
 | **Feature Graphic** | [`store_assets/feature_graphic_1024x500.png`](file:///C:/Users/Eggwi/.gemini/antigravity-ide/scratch/game-reels/store_assets/feature_graphic_1024x500.png) | $1024 \times 500$ px | 24-bit PNG | Header banner on Google Play |
 | **Screenshot 1** | [`store_assets/screenshots/shot1_world1_map.png`](file:///C:/Users/Eggwi/.gemini/antigravity-ide/scratch/game-reels/store_assets/screenshots/shot1_world1_map.png) | $1080 \times 1920$ px | PNG | World 1 Overworld Map & 6-stage gauntlet |
-| **Screenshot 2** | [`store_assets/screenshots/shot2_gameplay.png`](file:///C:/Users/Eggwi/.gemini/antigravity-ide/scratch/game-reels/store_assets/screenshots/shot2_gameplay.png) | $1080 \times 1920$ px | PNG | In-game micro-arcade action |
+| **Screenshot 2** | [`store_assets/screenshots/shot2_tower_slice.png`](file:///C:/Users/Eggwi/.gemini/antigravity-ide/scratch/game-reels/store_assets/screenshots/shot2_tower_slice.png) | $1080 \times 1920$ px | PNG | In-game 60-second arcade action (Tower Slice) |
 | **Screenshot 3** | [`store_assets/screenshots/shot3_boss_citadel.png`](file:///C:/Users/Eggwi/.gemini/antigravity-ide/scratch/game-reels/store_assets/screenshots/shot3_boss_citadel.png) | $1080 \times 1920$ px | PNG | Stage 1-6 Lord Brim's Citadel Boss |
 | **Screenshot 4** | [`store_assets/screenshots/shot4_arcade_21_games.png`](file:///C:/Users/Eggwi/.gemini/antigravity-ide/scratch/game-reels/store_assets/screenshots/shot4_arcade_21_games.png) | $1080 \times 1920$ px | PNG | 21 real 60-second mini-games |
-| **Screenshot 5** | [`store_assets/screenshots/shot5_share_card.png`](file:///C:/Users/Eggwi/.gemini/antigravity-ide/scratch/game-reels/store_assets/screenshots/shot5_share_card.png) | $1080 \times 1920$ px | PNG | Shareable run score poster |
+| **Screenshot 5** | [`store_assets/screenshots/shot5_stage_clear_comics.png`](file:///C:/Users/Eggwi/.gemini/antigravity-ide/scratch/game-reels/store_assets/screenshots/shot5_stage_clear_comics.png) | $1080 \times 1920$ px | PNG | Stage cleared 3-star rewards & 11 unlockable comics |
 
 ---
 
