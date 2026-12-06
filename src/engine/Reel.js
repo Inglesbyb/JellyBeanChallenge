@@ -1878,7 +1878,6 @@ export class Reel {
   renderMonetizationUI() {
     const snap = monetization.getStatusSnapshot();
     const adFree = snap.adFree;
-    const price = snap.priceLabel;
 
     const plazaBtn = $('#btnPlazaAdFree');
     const plazaLbl = $('#plazaAdFreeLbl');
@@ -1886,14 +1885,14 @@ export class Reel {
       plazaBtn.classList.toggle('is-vip', adFree);
       const ico = plazaBtn.querySelector('.paf-ico');
       if (ico) ico.textContent = adFree ? '👑' : '🚫';
-      plazaLbl.textContent = adFree ? 'VIP AD-FREE' : `AD-FREE ${price}`;
+      plazaLbl.textContent = adFree ? 'VIP AD-FREE' : 'AD FREE';
     }
 
     const setBtn = $('#btnSettingsRemoveAds');
     const setDesc = $('#settingAdFreeDesc');
     if (setBtn) {
       setBtn.classList.toggle('is-vip', adFree);
-      setBtn.textContent = adFree ? 'ACTIVE ✓' : `BUY ${price}`;
+      setBtn.textContent = adFree ? 'ACTIVE ✓' : 'AD FREE';
     }
     if (setDesc) {
       setDesc.textContent = adFree
@@ -1909,7 +1908,7 @@ export class Reel {
     const sumAdFreeBtn = $('#btnSummaryRemoveAds');
     if (sumAdFreeBtn) {
       sumAdFreeBtn.classList.toggle('hidden', adFree);
-      sumAdFreeBtn.textContent = `🚫 GO AD-FREE · ${price}`;
+      sumAdFreeBtn.textContent = '🚫 GO AD FREE';
     }
 
     if (this.mode === 'summary' && this._summaryMeta) {
@@ -1944,7 +1943,7 @@ export class Reel {
     }
     if (sumAdFreeBtn) {
       sumAdFreeBtn.classList.toggle('hidden', adFree);
-      sumAdFreeBtn.textContent = `🚫 GO AD-FREE · ${snap.priceLabel}`;
+      sumAdFreeBtn.textContent = '🚫 GO AD FREE';
     }
   }
 
@@ -1980,7 +1979,7 @@ export class Reel {
         this.banner('AD-FREE UNLOCKED! 👑', 'End-of-run ads removed forever + instant perks ready!', 'ok');
       } else if (res.reason === 'store_only') {
         sounds.pop();
-        this.banner('GOOGLE PLAY UPGRADE 📱', 'Install from Google Play to unlock the 99p Ad-Free Pass!', 'info');
+        this.banner('GOOGLE PLAY UPGRADE 📱', 'Install from Google Play to unlock the Ad-Free VIP Pass!', 'info');
       } else if (res.reason === 'pending') {
         this.banner('PAYMENT PENDING ⏳', 'Google Play is confirming your purchase — VIP unlocks automatically!', 'info');
       } else if (res.reason !== 'cancelled') {
