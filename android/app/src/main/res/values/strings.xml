@@ -4,4 +4,5 @@
     <string name="title_activity_main">Jelly Bean: 60s Challenge</string>
     <string name="package_name">com.jellybean.challenge</string>
     <string name="custom_url_scheme">com.jellybean.challenge</string>
+    <string name="admob_app_id">ca-app-pub-9692535441077902~4675087967</string>
 </resources>

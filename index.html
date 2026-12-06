@@ -53,16 +53,21 @@
           <div class="menu-inner plaza-lobby">
             <!-- Top Open-Sky Resource Bar -->
             <header class="home-top-bar plaza-top-bar">
-              <button type="button" class="home-profile-chip plaza-pill" id="btnOpenProfile" aria-label="Open Player Profile">
-                <span class="home-avatar-ring" id="menuPlayerAvatar">
-                  <img src="/assets/lobby/avatar-bean.png" alt="Bean Avatar" class="home-avatar-img" />
-                </span>
-                <span class="home-profile-meta">
-                  <span class="home-player-name" id="menuPlayerName">Bean #429</span>
-                  <span class="home-rank-sep" aria-hidden="true">·</span>
-                  <span class="home-rank-badge" id="menuPlayerRankChip">Sprout</span>
-                </span>
-              </button>
+              <div class="plaza-top-left">
+                <button type="button" class="home-profile-chip plaza-pill" id="btnOpenProfile" aria-label="Open Player Profile">
+                  <span class="home-avatar-ring" id="menuPlayerAvatar">
+                    <img src="/assets/lobby/avatar-bean.png" alt="Bean Avatar" class="home-avatar-img" />
+                  </span>
+                  <span class="home-profile-meta">
+                    <span class="home-player-name" id="menuPlayerName">Bean #429</span>
+                    <span class="home-rank-sep" aria-hidden="true">·</span>
+                    <span class="home-rank-badge" id="menuPlayerRankChip">Sprout</span>
+                  </span>
+                </button>
+                <button type="button" class="plaza-adfree-btn" id="btnPlazaAdFree" aria-label="Go Ad-Free Pass">
+                  <span class="paf-ico">🚫</span><span class="paf-lbl" id="plazaAdFreeLbl">AD-FREE £0.99</span>
+                </button>
+              </div>
 
               <div class="home-res-group">
                 <div class="home-res-row-top">
@@ -340,7 +345,13 @@
                 <button type="button" class="swc-comic-notice hidden" id="sumComicNoticeBtn"></button>
               </div>
 
+              <div class="summary-perk-row hidden" id="summaryPerkRow">
+                <button type="button" class="summary-perk-btn revive hidden" id="btnSummaryRevive">❤️ REVIVE REEL · 🎬</button>
+                <button type="button" class="summary-perk-btn double hidden" id="btnSummaryDoubleRP">⚡ 2× RP · 🎬</button>
+              </div>
+
               <button type="button" class="btn summary-cta-btn" id="btnNext">🗺️ WORLD 1 MAP</button>
+              <button type="button" class="summary-adfree-btn hidden" id="btnSummaryRemoveAds">🚫 GO AD-FREE · £0.99</button>
               <button type="button" class="summary-plaza-link hidden" id="btnSummaryPlaza">🏠 BACK TO PLAZA</button>
             </div>
           </div>
@@ -465,11 +476,36 @@
                 <button type="button" class="setting-link-btn" id="btnOpenEndingFromSettings">WATCH ▶</button>
               </div>
 
+              <!-- Ad-Free VIP Upgrade & Restore -->
+              <div class="setting-row" id="settingAdFreeRow">
+                <div class="setting-label-col">
+                  <div class="setting-name">🚫 Ad-Free VIP Pass</div>
+                  <div class="setting-desc" id="settingAdFreeDesc">Remove end-of-run ads &amp; unlock instant revives</div>
+                </div>
+                <button type="button" class="setting-link-btn" id="btnSettingsRemoveAds">£0.99</button>
+              </div>
+
+              <div class="setting-row" id="settingRestoreRow">
+                <div class="setting-label-col">
+                  <div class="setting-name">🔄 Restore Purchase</div>
+                  <div class="setting-desc">Sync Ad-Free ownership from Google Play</div>
+                </div>
+                <button type="button" class="setting-link-btn" id="btnSettingsRestoreIap">RESTORE</button>
+              </div>
+
+              <div class="setting-row hidden" id="settingPrivacyOptionsRow">
+                <div class="setting-label-col">
+                  <div class="setting-name">🛡️ Ad Privacy Options</div>
+                  <div class="setting-desc">Update GDPR / UK consent choices</div>
+                </div>
+                <button type="button" class="setting-link-btn" id="btnSettingsPrivacyOpts">MANAGE</button>
+              </div>
+
               <!-- Privacy Policy Link (TICKET-09) -->
               <div class="setting-row">
                 <div class="setting-label-col">
                   <div class="setting-name">📜 Privacy & Data Safety</div>
-                  <div class="setting-desc">Zero tracking · 100% local device storage</div>
+                  <div class="setting-desc">Local saves · AdMob consent &amp; Google Play Billing</div>
                 </div>
                 <a href="/privacy.html" target="_blank" class="setting-link-btn" id="linkPrivacyPolicy">VIEW ↗</a>
               </div>
@@ -734,7 +770,7 @@
 
             <div class="comics-cat-bar">
               <span class="comics-cat-pill active">📖 COMICS</span>
-              <span class="comics-count-pill" id="comicsCollectedCount">1 / 7 COLLECTED</span>
+              <span class="comics-count-pill" id="comicsCollectedCount">1 / 11 COLLECTED</span>
             </div>
 
             <div class="comics-shelf-list" id="comicsShelfList"></div>

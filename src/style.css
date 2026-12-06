@@ -1201,14 +1201,16 @@ body {
 .settings-card {
   width: 100%;
   max-width: 25em;
+  max-height: 92%;
+  overflow-y: auto;
   background: rgba(13, 14, 28, 0.94);
   border: 3px solid #000000;
   box-shadow: 0 12px 40px rgba(0, 0, 0, 0.8), 0 0 0 1px rgba(255, 255, 255, 0.15);
   border-radius: 1.6em;
-  padding: 1.4em;
+  padding: 1.25em;
   display: flex;
   flex-direction: column;
-  gap: 1.1em;
+  gap: 0.95em;
   animation: modalIn 0.25s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
@@ -5234,111 +5236,30 @@ a:focus-visible {
 }
 
 /* Monetization: Ad-Free VIP Pass & Rewarded Revive / 2x RP Controls */
-#menu.plaza-theme .plaza-adfree-btn {
-  background: linear-gradient(180deg, #fde047 0%, #f59e0b 100%);
-  color: #451a03;
-  border: 2.8px solid #000000;
-  box-shadow: 0 2.5px 0 #000000;
-  border-radius: 999px;
-  padding: 0.22em 0.62em;
-  font-family: 'Fredoka', 'Outfit', sans-serif;
-  font-weight: 900;
-  font-size: 0.72em;
-  display: inline-flex;
-  align-items: center;
-  gap: 0.3em;
-  cursor: pointer;
-}
-
-#menu.plaza-theme .plaza-adfree-btn.is-vip {
-  background: linear-gradient(180deg, #86efac 0%, #22c55e 100%);
-  color: #052e16;
-}
-
-#menu.plaza-theme .plaza-adfree-btn:active {
-  transform: translateY(1.5px);
-  box-shadow: 0 1px 0 #000000;
-}
-
-.summary-perk-row {
-  width: 100%;
+#menu.plaza-theme .plaza-top-left {
   display: flex;
-  gap: 0.5em;
-  justify-content: center;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.34em;
 }
 
-.summary-perk-btn {
-  flex: 1;
-  padding: 0.54em 0.68em;
-  border-radius: 1em;
-  border: 3px solid #000000;
-  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.48), 0 3.5px 0 #000000;
-  font-family: 'Fredoka', 'Outfit', sans-serif;
-  font-size: 0.84em;
-  font-weight: 900;
-  letter-spacing: 0.02em;
-  cursor: pointer;
-}
-
-.summary-perk-btn.revive {
-  background: linear-gradient(180deg, #fda4af 0%, #f43f5e 100%);
-  color: #ffffff;
-  -webkit-text-stroke: 2.4px #000000;
-  paint-order: stroke fill;
-}
-
-.summary-perk-btn.double {
-  background: linear-gradient(180deg, #7dd3fc 0%, #0284c7 100%);
-  color: #ffffff;
-  -webkit-text-stroke: 2.4px #000000;
-  paint-order: stroke fill;
-}
-
-.summary-perk-btn:active {
-  transform: translateY(2px);
-  box-shadow: 0 1.5px 0 #000000;
-}
-
-.summary-adfree-btn {
-  width: 100%;
-  padding: 0.5em 0.9em;
-  border-radius: 999px;
-  border: 2.8px solid #000000;
-  background: linear-gradient(180deg, #fde047 0%, #f59e0b 100%);
-  box-shadow: inset 0 -2px 0 #d97706, 0 3px 0 #000000;
-  color: #451a03;
-  font-family: 'Fredoka', 'Outfit', sans-serif;
-  font-size: 0.82em;
-  font-weight: 900;
-  letter-spacing: 0.03em;
-  cursor: pointer;
-}
-
-.summary-adfree-btn:active {
-  transform: translateY(1.5px);
-  box-shadow: 0 1px 0 #000000;
-}
-
-.setting-link-btn.is-vip {
-  background: linear-gradient(180deg, #86efac 0%, #22c55e 100%);
-  color: #052e16;
-  border-color: #000000;
-}
-
-/* Monetization: Ad-Free VIP Pass & Rewarded Revive / 2x RP Controls */
 #menu.plaza-theme .plaza-adfree-btn {
+  width: auto;
+  height: auto;
+  white-space: nowrap;
   background: linear-gradient(180deg, #fde047 0%, #f59e0b 100%);
   color: #451a03;
   border: 2.8px solid #000000;
   box-shadow: 0 2.5px 0 #000000;
   border-radius: 999px;
-  padding: 0.22em 0.62em;
+  padding: 0.22em 0.68em;
   font-family: 'Fredoka', 'Outfit', sans-serif;
   font-weight: 900;
   font-size: 0.72em;
+  line-height: 1.15;
   display: inline-flex;
   align-items: center;
-  gap: 0.3em;
+  gap: 0.28em;
   cursor: pointer;
 }
 

@@ -54,6 +54,12 @@ const defaultSettings = () => ({
   screenShakeEnabled: true,
 });
 
+const defaultMonetization = () => ({
+  adFree: false,
+  purchasedAt: null,
+  restoredAt: null,
+});
+
 const defaultProfile = () => ({
   name: `Bean #${Math.floor(100 + Math.random() * 900)}`,
   avatar: '🫘',
@@ -195,6 +201,7 @@ export const store = {
     worlds: defaultWorlds(),
     quests: defaultQuests(),
     collectibles: defaultCollectibles(),
+    monetization: defaultMonetization(),
   },
 
   load() {
@@ -227,6 +234,7 @@ export const store = {
         const worlds = normalizeWorldsState(p.worlds);
         const quests = normalizeQuestsState(p.quests);
         const collectibles = normalizeCollectiblesState(p.collectibles, worlds);
+        const monetization = { ...defaultMonetization(), ...(p.monetization || {}) };
 
         this.data = {
           started: !!p.started,
@@ -240,6 +248,7 @@ export const store = {
           worlds,
           quests,
           collectibles,
+          monetization,
         };
         return;
       }
@@ -376,6 +385,52 @@ export const store = {
     this.save();
   },
 
+  reviveEliminated(ids = []) {
+    if (!this.data.meta.eliminated) return [];
+    const targets = ids.length ? ids : Object.keys(this.data.meta.eliminated);
+    const revived = [];
+    for (const id of targets) {
+      if (this.data.meta.eliminated[id]) {
+        delete this.data.meta.eliminated[id];
+        if (this.data.meta.results?.[id] === 'eliminated') {
+          delete this.data.meta.results[id];
+        }
+        revived.push(id);
+      }
+    }
+    if (revived.length) this.save();
+    return revived;
+  },
+
+  grantBonusRP(delta = 0) {
+    const add = Math.max(0, Math.round(delta || 0));
+    if (!add) return 0;
+    this.stats.lifetimeScore = (this.stats.lifetimeScore || 0) + add;
+    this.save();
+    return add;
+  },
+
+  get monetization() {
+    if (!this.data.monetization) this.data.monetization = defaultMonetization();
+    return this.data.monetization;
+  },
+
+  isAdFree() {
+    return Boolean(this.monetization.adFree);
+  },
+
+  setAdFree(enabled = true, meta = {}) {
+    const cur = this.monetization;
+    cur.adFree = Boolean(enabled);
+    if (enabled && !cur.purchasedAt) {
+      cur.purchasedAt = Date.now();
+    }
+    if (meta.restoredAt) cur.restoredAt = meta.restoredAt;
+    if (meta.productId) cur.productId = meta.productId;
+    this.save();
+    return cur.adFree;
+  },
+
   get settings() {
     if (!this.data.settings) this.data.settings = defaultSettings();
     return this.data.settings;
@@ -467,8 +522,9 @@ export const store = {
     const worlds = this.worlds;
     const quests = this.quests;
     const collectibles = this.collectibles;
+    const monetization = this.monetization;
     const storySeen = !!this.data.storySeen;
-    this.data = { started: true, storySeen, meta: freshMeta(), games: {}, likes, settings, profile, stats, progression, worlds, quests, collectibles };
+    this.data = { started: true, storySeen, meta: freshMeta(), games: {}, likes, settings, profile, stats, progression, worlds, quests, collectibles, monetization };
     this.save();
   },
 
@@ -481,8 +537,9 @@ export const store = {
     const worlds = this.worlds;
     const quests = this.quests;
     const collectibles = this.collectibles;
+    const monetization = this.monetization;
     const storySeen = !!this.data.storySeen;
-    this.data = { started: false, storySeen, meta: freshMeta(), games: {}, likes, settings, profile, stats, progression, worlds, quests, collectibles };
+    this.data = { started: false, storySeen, meta: freshMeta(), games: {}, likes, settings, profile, stats, progression, worlds, quests, collectibles, monetization };
     this.save();
   },
 

@@ -10,28 +10,19 @@ When publishing **Jelly Bean: 60s Challenge** in Google Play Console under **Pol
 
 ## 1. Data Safety Questionnaire
 
-### Section 1: Data Collection and Security
+### Section 1: Data Collection and Security (`v1.2.0+` with AdMob & Billing)
 | Question | Answer | Notes |
 | :--- | :--- | :--- |
-| **Does your app collect or share any of the required user data types?** | **No** | The app stores high scores, skins, and guest callsigns exclusively on the local device via sandboxed local storage (`localStorage`). No data is sent to remote servers. |
-| **Is all of the user data collected by your app encrypted in transit?** | **Not applicable** (disabled because "No" was selected above) | If asked, select "Yes" or "Not applicable" since no network transmission of user data occurs. |
-| **Do you provide a way for users to request that their data is deleted?** | **Yes** | Users can delete all locally saved data at any time by clearing app data in Android Settings or using the in-game reset. |
+| **Does your app collect or share any of the required user data types?** | **Yes** | Required because Google AdMob (`play-services-ads`) & Google Play Billing automatically collect/share Device ID (Advertising ID/GAID), approximate IP location, diagnostics, and purchase history for ads, consent, and fraud prevention. Your own code still keeps high scores & callsigns 100% local. |
+| **Is all of the user data collected by your app encrypted in transit?** | **Yes** | Google Mobile Ads SDK, UMP SDK, and Google Play Billing encrypt all traffic over HTTPS/TLS. |
+| **Do you provide a way for users to request that their data is deleted?** | **Yes** | Users can delete all locally saved data anytime via Android Settings (`Clear Storage`) or reset in-game; ad consent can be changed under Settings -> **Ad Privacy Options**. |
 
-### Section 2: Data Types Breakdown
-- **Location:** None
-- **Personal info:** None (No name, email, address, phone number, user IDs)
-- **Financial info:** None
-- **Health and fitness:** None
-- **Messages:** None
-- **Photos and videos:** None
-- **Audio files:** None
-- **Files and docs:** None
-- **Calendar:** None
-- **Contacts:** None
-- **App activity:** None (No analytics tracking SDKs)
-- **Web browsing:** None
-- **App info and performance:** None
-- **Device or other IDs:** None (Advertising ID / GAID is NOT collected)
+### Section 2: Data Types Collected / Shared by Google SDKs
+- **Location (Approximate):** Collected / Shared by Google AdMob for region/consent routing and ads (no GPS/precise location).
+- **Personal info:** None collected directly.
+- **Financial info (Purchase history):** Collected by **Google Play Billing** when players purchase the £0.99 Ad-Free VIP Pass.
+- **App activity / App interactions & Diagnostics (Crash logs / Performance):** Automatically collected by Google AdMob / Play Services for ad delivery & stability.
+- **Device or other IDs (Android Advertising ID / GAID):** Collected / Shared by **Google AdMob** for advertising, analytics, and fraud prevention (gated by UMP consent in UK/EEA).
 
 ---
 
@@ -39,7 +30,8 @@ When publishing **Jelly Bean: 60s Challenge** in Google Play Console under **Pol
 
 | Question | Answer | Explanation |
 | :--- | :--- | :--- |
-| **Does your app contain advertisements?** | **No** | There are no AdMob, Unity Ads, or third-party ad networks embedded in the application. |
+| **Does your app contain advertisements?** | **Yes** | Uses Google AdMob (`@capacitor-community/admob` v8) for skippable end-of-run interstitials (after 2-min honeymoon + 2.5-min cooldown) and opt-in rewarded videos (Revive / 2× RP). |
+| **Does your app offer In-App Purchases?** | **Yes** | Non-consumable SKU `remove_ads_forever` (`£0.99`) via Google Play Billing Library 8+ (`@capgo/native-purchases`). |
 
 ---
 
@@ -48,7 +40,7 @@ When publishing **Jelly Bean: 60s Challenge** in Google Play Console under **Pol
 | Question | Answer |
 | :--- | :--- |
 | **Are all functions in your app available without special access restrictions?** | **Yes, all functionality is available without restrictions** |
-| Notes for review team | *No login, password, or subscription is required. All 20 starter mini-games and daily challenges are immediately playable, with additional mystery game packs unlocked through normal gameplay (no payments or accounts).* |
+| Notes for review team | *No login, password, or subscription is required. All 21 World 1 mini-games and stages are playable for free without accounts, with an optional £0.99 Ad-Free Pass (`remove_ads_forever`) and opt-in rewarded ads.* |
 
 ---
 

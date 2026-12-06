@@ -5,6 +5,7 @@ import { store, getRankTier, RANKS } from './store.js';
 import { drawBean } from './bean.js';
 import { renderSharePoster, shareCardFile, downloadCardPNG } from './shareCard.js';
 import { setupNativeAndroidBridge } from './nativeAndroid.js';
+import { monetization } from './monetization.js';
 import { PlazaScene, WorldMapScene, SummaryScene } from './worldMap.js';
 import { StoryComicDeck, COMIC_COLLECTIBLES } from './storyComic.js';
 import { Input } from './input.js';
@@ -129,15 +130,35 @@ export class Reel {
     this._settingsTapCount = 0;
     this._settingsTapTimer = null;
 
+    // Monetization (AdMob + UMP + 99p Ad-Free IAP)
+    this._runRevivedUsed = false;
+    this._runDoubledRP = false;
+    this._summaryMeta = null;
+    this._monetizationBusy = false;
+    monetization.configureCallbacks({
+      onStatusChange: () => this.renderMonetizationUI(),
+      onAudioSuspend: (paused) => {
+        if (paused) {
+          bgm.setDucked(true);
+          sounds.suspend();
+        } else {
+          sounds.resume();
+          bgm.setDucked(false);
+        }
+      },
+    });
+
     this.bindUI();
     this.buildMenuIcons();
     this.buildPips();
     this.renderProfileUI();
     this.renderPlazaUI();
     this.renderWorldMapUI();
+    this.renderMonetizationUI();
     this.syncAdminUI();
     this.startHomeBeanPreview();
     setupNativeAndroidBridge(this);
+    void monetization.init();
     this.resize();
     bgm.setTheme('plaza');
     if (typeof window !== 'undefined') {
@@ -470,6 +491,22 @@ export class Reel {
     // Menu Settings button
     $('#btnMenuSettings').onclick = () => this.openSettings(true);
 
+    // Monetization controls (Plaza, Settings, Summary)
+    const btnPlazaAdFree = $('#btnPlazaAdFree');
+    if (btnPlazaAdFree) btnPlazaAdFree.onclick = () => this.handlePurchaseRemoveAds();
+    const btnSettingsRemoveAds = $('#btnSettingsRemoveAds');
+    if (btnSettingsRemoveAds) btnSettingsRemoveAds.onclick = () => this.handlePurchaseRemoveAds();
+    const btnSettingsRestoreIap = $('#btnSettingsRestoreIap');
+    if (btnSettingsRestoreIap) btnSettingsRestoreIap.onclick = () => this.handleRestorePurchases();
+    const btnSettingsPrivacyOpts = $('#btnSettingsPrivacyOpts');
+    if (btnSettingsPrivacyOpts) btnSettingsPrivacyOpts.onclick = () => this.handleSettingsPrivacyOptions();
+    const btnSummaryRemoveAds = $('#btnSummaryRemoveAds');
+    if (btnSummaryRemoveAds) btnSummaryRemoveAds.onclick = () => this.handlePurchaseRemoveAds();
+    const btnSummaryRevive = $('#btnSummaryRevive');
+    if (btnSummaryRevive) btnSummaryRevive.onclick = () => this.handleRewardedRevive();
+    const btnSummaryDoubleRP = $('#btnSummaryDoubleRP');
+    if (btnSummaryDoubleRP) btnSummaryDoubleRP.onclick = () => this.handleRewardedDoubleRP();
+
     // Modal controls
     $('#btnSettingsClose').onclick = () => this.closeSettings();
     $('#btnResume').onclick = () => this.resume();
@@ -613,12 +650,14 @@ export class Reel {
     const btnSummaryPlaza = $('#btnSummaryPlaza');
     if (btnSummaryPlaza) {
       btnSummaryPlaza.onclick = () => {
-        this.hideSummary();
-        this._resetToMenuSurface();
-        $('#menu')?.classList.remove('hidden');
-        $('#btnPlay')?.classList.remove('hidden');
-        this.startHomeBeanPreview();
-        sounds.whoosh();
+        this._exitSummaryWithInterstitial(() => {
+          this.hideSummary();
+          this._resetToMenuSurface();
+          $('#menu')?.classList.remove('hidden');
+          $('#btnPlay')?.classList.remove('hidden');
+          this.startHomeBeanPreview();
+          sounds.whoosh();
+        });
       };
     }
     const btnShareClose = $('#btnShareClose');
@@ -1090,6 +1129,9 @@ export class Reel {
     sounds.init();
     this.runType = 'standard';
     this.bankGame = null;
+    this._runRevivedUsed = false;
+    this._runDoubledRP = false;
+    this._summaryMeta = null;
     $('#cycleLabel')?.classList.remove('hidden');
     this.buildPips();
 
@@ -1585,8 +1627,10 @@ export class Reel {
 
       btnNext.textContent = '🗺️ WORLD 1 MAP';
       btnNext.onclick = () => {
-        this.hideSummary();
-        this.openWorldMap();
+        this._exitSummaryWithInterstitial(() => {
+          this.hideSummary();
+          this.openWorldMap();
+        });
       };
       plazaBtn?.classList.add('hidden');
     } else {
@@ -1608,12 +1652,20 @@ export class Reel {
 
       btnNext.textContent = '▶ PLAY AGAIN';
       btnNext.onclick = () => {
-        this.hideSummary();
-        this.startRun(false);
+        this._exitSummaryWithInterstitial(() => {
+          this.hideSummary();
+          this.startRun(false);
+        });
       };
       plazaBtn?.classList.remove('hidden');
     }
 
+    this._summaryMeta = {
+      skipCelebration: Boolean(worldRes?.clearedNow),
+      worldRes,
+      totalScore,
+    };
+    this.renderSummaryMonetization(worldRes, totalScore);
     this.renderPlazaUI();
     summaryEl?.classList.remove('hidden');
     this.summaryScene?.start({
@@ -1807,6 +1859,7 @@ export class Reel {
       $('#btnAbandon').classList.add('hidden');
     }
     sounds.init();
+    this.renderMonetizationUI();
     $('#settingEndingRow')?.classList.toggle('hidden', !(store.isComicUnlocked('ending_comic') || this.adminMode));
     $('#settingsModal').classList.remove('hidden');
     sounds.whoosh();
@@ -1820,6 +1873,212 @@ export class Reel {
     }
     $('#settingsModal').classList.add('hidden');
     sounds.whoosh();
+  }
+
+  renderMonetizationUI() {
+    const snap = monetization.getStatusSnapshot();
+    const adFree = snap.adFree;
+    const price = snap.priceLabel;
+
+    const plazaBtn = $('#btnPlazaAdFree');
+    const plazaLbl = $('#plazaAdFreeLbl');
+    if (plazaBtn && plazaLbl) {
+      plazaBtn.classList.toggle('is-vip', adFree);
+      const ico = plazaBtn.querySelector('.paf-ico');
+      if (ico) ico.textContent = adFree ? '👑' : '🚫';
+      plazaLbl.textContent = adFree ? 'VIP AD-FREE' : `AD-FREE ${price}`;
+    }
+
+    const setBtn = $('#btnSettingsRemoveAds');
+    const setDesc = $('#settingAdFreeDesc');
+    if (setBtn) {
+      setBtn.classList.toggle('is-vip', adFree);
+      setBtn.textContent = adFree ? 'ACTIVE ✓' : `BUY ${price}`;
+    }
+    if (setDesc) {
+      setDesc.textContent = adFree
+        ? 'Ad-free active! Instant Revive & 2× RP perks unlocked'
+        : 'Remove end-of-run ads & unlock instant revives';
+    }
+
+    const privacyRow = $('#settingPrivacyOptionsRow');
+    if (privacyRow) {
+      privacyRow.classList.toggle('hidden', !snap.privacyOptionsRequired);
+    }
+
+    const sumAdFreeBtn = $('#btnSummaryRemoveAds');
+    if (sumAdFreeBtn) {
+      sumAdFreeBtn.classList.toggle('hidden', adFree);
+      sumAdFreeBtn.textContent = `🚫 GO AD-FREE · ${price}`;
+    }
+
+    if (this.mode === 'summary' && this._summaryMeta) {
+      this.renderSummaryMonetization(this._summaryMeta.worldRes, this._summaryMeta.totalScore);
+    }
+  }
+
+  renderSummaryMonetization(worldRes = null, totalScore = 0) {
+    const snap = monetization.getStatusSnapshot();
+    const adFree = snap.adFree;
+    const perkRow = $('#summaryPerkRow');
+    const reviveBtn = $('#btnSummaryRevive');
+    const doubleBtn = $('#btnSummaryDoubleRP');
+    const sumAdFreeBtn = $('#btnSummaryRemoveAds');
+
+    const canWatchOrVip = adFree || snap.native || this.adminMode;
+    const alive = this.getAliveIndices();
+    const lostRun = alive.length === 0 || (worldRes?.node?.isBoss && !worldRes?.clearedNow);
+    const showRevive = canWatchOrVip && lostRun && !this._runRevivedUsed && !worldRes?.clearedNow;
+    const showDouble = canWatchOrVip && totalScore > 0 && !this._runDoubledRP;
+
+    if (reviveBtn) {
+      reviveBtn.classList.toggle('hidden', !showRevive);
+      reviveBtn.textContent = adFree ? '❤️ INSTANT REVIVE 👑' : '❤️ REVIVE REEL · 🎬';
+    }
+    if (doubleBtn) {
+      doubleBtn.classList.toggle('hidden', !showDouble);
+      doubleBtn.textContent = adFree ? '⚡ FREE 2× RP 👑' : '⚡ 2× RP · 🎬';
+    }
+    if (perkRow) {
+      perkRow.classList.toggle('hidden', !(showRevive || showDouble));
+    }
+    if (sumAdFreeBtn) {
+      sumAdFreeBtn.classList.toggle('hidden', adFree);
+      sumAdFreeBtn.textContent = `🚫 GO AD-FREE · ${snap.priceLabel}`;
+    }
+  }
+
+  async _exitSummaryWithInterstitial(onDone) {
+    if (this._monetizationBusy) return;
+    this._monetizationBusy = true;
+    try {
+      await monetization.maybeShowEndOfRunInterstitial({
+        skipCelebration: Boolean(this._summaryMeta?.skipCelebration),
+      });
+    } finally {
+      this._monetizationBusy = false;
+    }
+    onDone?.();
+  }
+
+  async handlePurchaseRemoveAds() {
+    if (this._monetizationBusy) return;
+    sounds.init();
+    if (monetization.isAdFree()) {
+      sounds.up();
+      this.banner('VIP AD-FREE ACTIVE 👑', 'No forced ads + instant Revive & 2× RP unlocked!', 'ok');
+      return;
+    }
+    this._monetizationBusy = true;
+    try {
+      const res = await monetization.purchaseRemoveAds({ allowDevFallback: this.adminMode });
+      if (res.ok) {
+        sounds.survive();
+        sounds.up();
+        haptics.success();
+        this.renderMonetizationUI();
+        this.banner('AD-FREE UNLOCKED! 👑', 'End-of-run ads removed forever + instant perks ready!', 'ok');
+      } else if (res.reason === 'store_only') {
+        sounds.pop();
+        this.banner('GOOGLE PLAY UPGRADE 📱', 'Install from Google Play to unlock the 99p Ad-Free Pass!', 'info');
+      } else if (res.reason === 'pending') {
+        this.banner('PAYMENT PENDING ⏳', 'Google Play is confirming your purchase — VIP unlocks automatically!', 'info');
+      } else if (res.reason !== 'cancelled') {
+        sounds.fail();
+        this.banner('CHECKOUT UNAVAILABLE', 'Could not reach Google Play Billing right now. Try again shortly.', 'fail');
+      }
+    } finally {
+      this._monetizationBusy = false;
+    }
+  }
+
+  async handleRestorePurchases() {
+    if (this._monetizationBusy) return;
+    sounds.init();
+    this._monetizationBusy = true;
+    try {
+      const res = await monetization.restorePurchases();
+      if (res.restored) {
+        sounds.up();
+        haptics.success();
+        this.renderMonetizationUI();
+        this.banner('PURCHASE RESTORED! 👑', 'Your Ad-Free VIP Pass is active on this device.', 'ok');
+      } else {
+        sounds.pop();
+        this.banner('NO PURCHASE FOUND', 'No active Ad-Free Pass found on this Google Play account.', 'info');
+      }
+    } finally {
+      this._monetizationBusy = false;
+    }
+  }
+
+  async handleSettingsPrivacyOptions() {
+    sounds.init();
+    await monetization.showPrivacyOptions();
+  }
+
+  async handleRewardedRevive() {
+    if (this._monetizationBusy || this._runRevivedUsed || this.mode !== 'summary') return;
+    sounds.init();
+    this._monetizationBusy = true;
+    try {
+      const res = await monetization.claimRewardedPerk({ allowDevFallback: this.adminMode });
+      if (!res.granted) {
+        sounds.fail();
+        this.banner('AD NOT READY YET', 'Try again in a few seconds to revive eliminated reels!', 'fail');
+        return;
+      }
+
+      const unlocked = this.getUnlockedIndices();
+      const deadIds = unlocked
+        .map((idx) => GAMES[idx]?.meta?.id)
+        .filter((id) => id && store.isEliminated(id));
+      const targetIds = deadIds.slice(-2);
+      const revived = store.reviveEliminated(targetIds.length ? targetIds : undefined);
+      this._runRevivedUsed = true;
+
+      this.hideSummary();
+      this._summaryMeta = null;
+      $('#hud')?.classList.remove('hidden');
+
+      const alive = this.getAliveIndices();
+      const targetIdx = alive[alive.length - 1] ?? unlocked[0] ?? 0;
+      this.transitionTo(targetIdx, 0.45);
+      this.renderPips();
+      sounds.up();
+      haptics.success();
+      this.banner('REEL REVIVED! ❤️', `${revived.length || 1} game restored — keep the run alive!`, 'ok');
+    } finally {
+      this._monetizationBusy = false;
+    }
+  }
+
+  async handleRewardedDoubleRP() {
+    if (this._monetizationBusy || this._runDoubledRP || this.mode !== 'summary') return;
+    sounds.init();
+    const baseScore = Math.max(0, Math.round(store.meta.global || 0));
+    if (baseScore <= 0) return;
+
+    this._monetizationBusy = true;
+    try {
+      const res = await monetization.claimRewardedPerk({ allowDevFallback: this.adminMode });
+      if (!res.granted) {
+        sounds.fail();
+        this.banner('AD NOT READY YET', 'Try again in a few seconds for 2× Rank Points!', 'fail');
+        return;
+      }
+
+      const bonus = Math.min(25000, Math.max(100, baseScore));
+      store.grantBonusRP(bonus);
+      this._runDoubledRP = true;
+      this.renderProfileUI();
+      this.renderMonetizationUI();
+      sounds.up();
+      haptics.success();
+      this.banner('⚡ 2× RANK POINTS!', `+${bonus.toLocaleString()} Bonus RP added to Commander Rank!`, 'ok');
+    } finally {
+      this._monetizationBusy = false;
+    }
   }
 
   _resetToMenuSurface() {
@@ -2464,6 +2723,9 @@ export class Reel {
     this.activeWorldNodeId = node.id;
     store.selectWorldNode(node.id);
     this.runType = 'world';
+    this._runRevivedUsed = false;
+    this._runDoubledRP = false;
+    this._summaryMeta = null;
     $('#cycleLabel')?.classList.remove('hidden');
 
     store.reset();

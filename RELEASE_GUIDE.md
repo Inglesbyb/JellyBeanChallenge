@@ -10,8 +10,8 @@ This guide provides end-to-end instructions for building, signing, and publishin
 | :--- | :--- | :--- |
 | **Package Name (App ID)** | `com.jellybean.challenge` | Configured in `capacitor.config.json` & `build.gradle` |
 | **App Title** | `Jelly Bean: 60s Challenge` | 27 characters (Google Play 30-char limit compliant) |
-| **Version Code** | `2` | Incremented with each production update |
-| **Version Name** | `1.1.0` | Semantic version string |
+| **Version Code** | `3` | Incremented with each production update |
+| **Version Name** | `1.2.0` | Semantic version string |
 | **Minimum SDK** | `API 24` (Android 7.0 Nougat) | Covers >95% of active Android devices |
 | **Target SDK** | `API 36` (Android 16) | Exceeds Google Play requirement (API 34/35) |
 | **Architecture** | 64-bit & 32-bit (`arm64-v8a`, `armeabi-v7a`, `x86_64`, `x86`) | 100% compliant with Google Play 64-bit requirement |
