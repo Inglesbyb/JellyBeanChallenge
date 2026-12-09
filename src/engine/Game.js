@@ -4,6 +4,7 @@
 export class Game {
   // Standard UI Safe Bounds on 450 x 800 portrait viewport
   static SAFE_TOP = 130;     // Space below header HUD (timer, pips, score, prestige badge)
+  static HUD_BOTTOM = 130;   // Live measured bottom of DOM #hudTopPanel in 450x800 virtual space
   static SAFE_BOTTOM = 695;  // Space above bottom dock (title, hint, likes, mute)
   static PLAY_HEIGHT = 565;  // SAFE_BOTTOM - SAFE_TOP
 
@@ -148,6 +149,11 @@ export class Game {
     if (n === 0) return baseVal;
     const mult = 1 + (maxMult - 1) * (1 - Math.exp(-pctPerRank * n));
     return baseVal * mult;
+  }
+
+  // Effective top clearance below the live DOM header HUD in 450 x 800 virtual coordinates
+  get hudTop() {
+    return Math.max(Game.SAFE_TOP, Game.HUD_BOTTOM || Game.SAFE_TOP);
   }
 
   // Helper to test if a Y coordinate is inside the interactive playable area

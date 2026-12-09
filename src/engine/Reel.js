@@ -925,6 +925,7 @@ export class Reel {
     $('#questsModal')?.classList.add('hidden');
     this.hideSummary();
     $('#hud')?.classList.remove('hidden');
+    this.updateHudSafeTop();
     this.stopHomeBeanPreview();
     this.worldMapScene?.stop();
 
@@ -992,6 +993,18 @@ export class Reel {
 
   resize() {
     this.stage.style.fontSize = `${(this.stage.clientWidth / W) * 16}px`;
+    this.updateHudSafeTop();
+  }
+
+  updateHudSafeTop() {
+    const hud = $('#hud');
+    const panel = $('#hudTopPanel');
+    if (!hud || !panel || hud.classList.contains('hidden')) return;
+    const stageRect = this.stage?.getBoundingClientRect?.();
+    const panelRect = panel.getBoundingClientRect?.();
+    if (!stageRect || !panelRect || stageRect.height <= 0 || panelRect.height <= 0) return;
+    const bottomInVirtual = ((panelRect.bottom - stageRect.top) / stageRect.height) * H;
+    Game.HUD_BOTTOM = Math.max(Game.SAFE_TOP, Math.ceil(bottomInVirtual) + 8);
   }
 
   refreshLike() {
@@ -1148,6 +1161,7 @@ export class Reel {
     this.stopHomeBeanPreview();
     this.worldMapScene?.stop();
     $('#hud')?.classList.remove('hidden');
+    this.updateHudSafeTop();
 
     const alive = this.getAliveIndices();
     if (alive.length === 0) {
@@ -1241,6 +1255,7 @@ export class Reel {
       void badge.offsetWidth;
       badge.classList.add('pop');
     }
+    this.updateHudSafeTop();
     this.refreshLike();
 
     let stageLabel = `GAME #${index + 1}`;
@@ -1272,6 +1287,7 @@ export class Reel {
 
     if (!isBank) store.meta.index = index;
     this.renderPips();
+    this.updateHudSafeTop();
   }
 
   destroyGame() {
@@ -1351,6 +1367,7 @@ export class Reel {
     haptics.success();
     this.stage.classList.remove('urgent');
     this.renderPips();
+    this.updateHudSafeTop();
   }
 
   onSurvive() {
@@ -1395,6 +1412,7 @@ export class Reel {
     haptics.success();
     this.stage.classList.remove('urgent');
     this.renderPips();
+    this.updateHudSafeTop();
   }
 
   onDeath() {
@@ -1430,6 +1448,7 @@ export class Reel {
     haptics.fail();
     this.stage.classList.remove('urgent');
     this.renderPips();
+    this.updateHudSafeTop();
   }
 
   advance() {
@@ -1522,6 +1541,7 @@ export class Reel {
       sounds.welcome();
     }
     this.renderPips();
+    this.updateHudSafeTop();
   }
 
   hideSummary() {
@@ -2039,6 +2059,7 @@ export class Reel {
       this.hideSummary();
       this._summaryMeta = null;
       $('#hud')?.classList.remove('hidden');
+      this.updateHudSafeTop();
 
       const alive = this.getAliveIndices();
       const targetIdx = alive[alive.length - 1] ?? unlocked[0] ?? 0;
@@ -2740,6 +2761,7 @@ export class Reel {
     this.stopHomeBeanPreview();
     this.worldMapScene?.stop();
     $('#hud')?.classList.remove('hidden');
+    this.updateHudSafeTop();
 
     const freshAlive = this.getAliveIndices();
     this.index = freshAlive[0] ?? 0;

@@ -21,7 +21,7 @@ const CELL_SIZE = 16;
 const GRID_W = GRID_COLS * CELL_SIZE; // 352 px
 const GRID_H = GRID_ROWS * CELL_SIZE; // 448 px
 const ARENA_X = Math.round((450 - GRID_W) / 2); // 49 px
-const ARENA_Y = 148; // Leaves top for HUD & bottom for Card Dock
+const ARENA_Y = 168; // Leaves top for HUD & bottom for Card Dock
 const TOTAL_TILES = GRID_COLS * GRID_ROWS; // 616 tiles
 
 // Teams: 0 = Neutral, 1 = Blue (Player), 2 = Red (Trainer AI)
@@ -933,8 +933,8 @@ export class ColorClash extends Game {
     const my = this.input.y;
 
     if (this.input.pressed) {
-      // 1. Check Card Selection in Bottom Tray (y: 636 -> 706)
-      if (my >= 636 && my <= 706) {
+      // 1. Check Card Selection in Bottom Tray (y: 638 -> 706)
+      if (my >= 638 && my <= 706) {
         const cardW = 84;
         const cardSpacing = 6;
         for (let i = 0; i < 4; i++) {
@@ -1486,11 +1486,11 @@ export class ColorClash extends Game {
   renderHeaderHUD(ctx, W) {
     ctx.save();
 
-    // 1. Dual Territory Progress Bar (y: 94, height: 34)
+    // 1. Dual Territory Progress Bar cleanly below live DOM header HUD
     const barX = 14;
-    const barY = 94;
+    const barY = this.hudTop + 2;
     const barW = W - 28;
-    const barH = 34;
+    const barH = 30;
 
     drawToyBevelRect(ctx, barX, barY, barW, barH, 17, '#0f172a', {
       depth: 2.5,
@@ -1575,9 +1575,9 @@ export class ColorClash extends Game {
 
     // 1. Ink / Elixir Meter with 3D bevel track
     const inkX = ARENA_X;
-    const inkY = 614;
+    const inkY = 623;
     const inkW = GRID_W;
-    const inkH = 14;
+    const inkH = 12;
 
     drawToyBevelRect(ctx, inkX, inkY, inkW, inkH, 7, '#0f172a', {
       depth: 2,
@@ -1630,10 +1630,10 @@ export class ColorClash extends Game {
     ctx.fillStyle = '#ffffff';
     ctx.fillText(inkLabel, inkX + 8, inkY + inkH / 2);
 
-    // 2. Bottom Card Tray (y: 636 -> 706)
+    // 2. Bottom Card Tray (y: 639 -> 705)
     const nextCard = CARDS.find((c) => c.id === this.playerNextCard);
 
-    drawToyBevelRect(ctx, 16, 636, 48, 68, 12, '#1e293b', {
+    drawToyBevelRect(ctx, 16, 639, 48, 65, 12, '#1e293b', {
       depth: 3,
       rimColor: '#334155',
       lineWidth: 1.8,
@@ -1643,10 +1643,10 @@ export class ColorClash extends Game {
     ctx.fillStyle = '#94a3b8';
     ctx.font = "700 9px 'Fredoka', 'Outfit', sans-serif";
     ctx.textAlign = 'center';
-    ctx.fillText('NEXT', 40, 648);
+    ctx.fillText('NEXT', 40, 650);
     if (nextCard) {
       ctx.font = "700 20px 'Fredoka', 'Outfit', sans-serif";
-      ctx.fillText(nextCard.icon, 40, 672);
+      ctx.fillText(nextCard.icon, 40, 673);
       ctx.fillStyle = '#ffd166';
       ctx.font = "700 10px 'Fredoka', 'Outfit', sans-serif";
       ctx.fillText(`💧${nextCard.cost}`, 40, 694);
@@ -1654,12 +1654,12 @@ export class ColorClash extends Game {
 
     // 4 Playable Cards
     const cardW = 84;
-    const cardH = 68;
+    const cardH = 65;
     const cardSpacing = 6;
 
     for (let i = 0; i < 4; i++) {
       const cx = 72 + i * (cardW + cardSpacing);
-      const cy = 636;
+      const cy = 639;
       const cardId = this.playerHand[i];
       const card = CARDS.find((c) => c.id === cardId);
       if (!card) continue;

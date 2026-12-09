@@ -651,8 +651,8 @@ export class FruitMerge extends Game {
 
     const bumpX0 = this.W - 122;
     const bumpX1 = this.W - 14;
-    const bumpY0 = 104;
-    const bumpY1 = 152;
+    const bumpY0 = this.hudTop + 2;
+    const bumpY1 = bumpY0 + 44;
     const overBump = inp.x >= bumpX0 && inp.x <= bumpX1 && inp.y >= bumpY0 && inp.y <= bumpY1;
 
     if (inp.justDown && overBump) {
@@ -1358,27 +1358,27 @@ export class FruitMerge extends Game {
   /* ------------------------------------------------------------ Safe-Zoned Comic HUD */
   renderNextBubble(ctx) {
     const x = 12;
-    const y = 98;
+    const y = this.hudTop + 2;
     const w = 70;
-    const h = 58;
+    const h = 52;
 
     drawComicPanel(ctx, x, y, w, h, 12, '#0f172a', {
       lineWidth: 2.8,
       shadowDx: 2,
       shadowDy: 3,
     });
-    drawComicText(ctx, 'NEXT', x + w * 0.5, y + 13, "900 10.5px 'Fredoka', 'Outfit', sans-serif", '#fde047', {
+    drawComicText(ctx, 'NEXT', x + w * 0.5, y + 12, "900 10.5px 'Fredoka', 'Outfit', sans-serif", '#fde047', {
       strokeWidth: 2.8,
     });
 
-    this.drawVectorFruit(ctx, x + w * 0.5, y + 38, this.next, 0, 0.56, false);
+    this.drawVectorFruit(ctx, x + w * 0.5, y + 34, this.next, 0, 0.5, false);
   }
 
   renderShakerHUD(ctx, W, H) {
     const sw = 108;
-    const sh = 48;
+    const sh = 44;
     const sx = W - sw - 14; // x = 328..436
-    const sy = 104;         // y = 104..152 — cleanly below #prestigeBadge!
+    const sy = this.hudTop + 2; // cleanly below DOM #hud & #prestigeBadge!
     const canShake = this.shakerCharges > 0;
 
     drawComicPanel(ctx, sx, sy, sw, sh, 12, canShake ? '#15803d' : '#334155', {
@@ -1387,10 +1387,10 @@ export class FruitMerge extends Game {
       shadowDy: 3,
     });
 
-    drawComicText(ctx, 'BUMP JAR', sx + sw * 0.5, sy + 15, "900 11.5px 'Fredoka', 'Outfit', sans-serif", canShake ? '#fef08a' : '#cbd5e1', {
+    drawComicText(ctx, 'BUMP JAR', sx + sw * 0.5, sy + 14, "900 11.5px 'Fredoka', 'Outfit', sans-serif", canShake ? '#fef08a' : '#cbd5e1', {
       strokeWidth: 3.0,
     });
-    drawComicText(ctx, `${this.shakerCharges} LEFT`, sx + sw * 0.5, sy + 33, "900 11.5px 'Fredoka', 'Outfit', sans-serif", '#ffffff', {
+    drawComicText(ctx, `${this.shakerCharges} LEFT`, sx + sw * 0.5, sy + 30.5, "900 11.5px 'Fredoka', 'Outfit', sans-serif", '#ffffff', {
       strokeWidth: 3.0,
     });
 

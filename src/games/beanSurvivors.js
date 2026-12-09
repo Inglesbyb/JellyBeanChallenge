@@ -1348,8 +1348,8 @@ export class BeanSurvivors extends Game {
       ctx.fill();
     }
 
-    // 9. In-Game XP Bar & Level Pill (Drawn just below top safe boundary)
-    const xpBarY = Game.SAFE_TOP + 15;
+    // 9. In-Game XP Bar & Level Pill (Drawn just below live DOM header HUD)
+    const xpBarY = this.hudTop + 20;
     const xpRatio = clamp(this.xp / this.xpNext, 0, 1);
     drawToyBevelRect(ctx, 25, xpBarY, W - 50, 9, 4.5, '#0f172a', {
       depth: 2,
@@ -1387,7 +1387,7 @@ export class BeanSurvivors extends Game {
     // 10. Boss Health Bar (When Boss is active)
     if (this.boss && !this.boss.dead) {
       const bRatio = clamp(this.boss.hp / this.bossMaxHp, 0, 1);
-      const bBarY = Game.SAFE_TOP + 40;
+      const bBarY = this.hudTop + 44;
       drawToyBevelRect(ctx, 38, bBarY, W - 76, 12, 6, '#0f172a', {
         depth: 2.5,
         rimColor: '#ffd166',

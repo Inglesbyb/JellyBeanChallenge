@@ -19,8 +19,8 @@ const PLAY_W = RIGHT_WALL - LEFT_WALL; // 420
 const COL_W = PLAY_W / COLS; // 60
 const BLOCK_W = 54;
 const BLOCK_H = 38;
-const TOP_ROW_Y = 170; // Cleanly below top HUD row (y 98..136) and ceiling lintel (y 142..150)
-const CEIL_Y = TOP_ROW_Y - 20; // 150
+const TOP_ROW_Y = 186; // Cleanly below top HUD row (hudTop+2..+32) and ceiling lintel (y 156..168)
+const CEIL_Y = TOP_ROW_Y - 20; // 166
 const ROW_H = 44;
 const DANGER_Y = 656;
 const CANNON_Y = 718;
@@ -1284,21 +1284,23 @@ export class BlockBuster extends Game {
   }
 
   drawHUD(ctx, W, H) {
-    // 1. Top-Left Wave Pill (y=98..132 — 10px clear above ceiling lintel!)
-    drawComicPanel(ctx, 14, 98, 96, 34, 11, '#0f172a', {
+    const hudY = this.hudTop + 2;
+
+    // 1. Top-Left Wave Pill (cleanly below DOM #hud and above ceiling lintel!)
+    drawComicPanel(ctx, 14, hudY, 96, 30, 11, '#0f172a', {
       lineWidth: 2.8,
       shadowDx: 2,
       shadowDy: 3,
     });
-    drawComicText(ctx, `WAVE ${this.wave}`, 62, 116, "900 14px 'Fredoka', 'Outfit', sans-serif", '#fde047', {
+    drawComicText(ctx, `WAVE ${this.wave}`, 62, hudY + 16, "900 13.5px 'Fredoka', 'Outfit', sans-serif", '#fde047', {
       strokeWidth: 3.0,
     });
 
-    // 2. Top-Right Ball Count / Status Pill cleanly below #prestigeBadge (y=102..134)
+    // 2. Top-Right Ball Count / Status Pill cleanly below #prestigeBadge
     const rw = 108;
-    const rh = 32;
+    const rh = 30;
     const rx = W - rw - 14;
-    const ry = 102;
+    const ry = hudY;
     const isFiring = this.state === 'firing' || this.state === 'returning';
     const rFill = isFiring ? '#0369a1' : '#166534';
     const rText = isFiring
@@ -1315,7 +1317,7 @@ export class BlockBuster extends Game {
 
     // Center Combo Burst cleanly in HUD band when active
     if (this.combo > 15) {
-      drawComicText(ctx, `${this.combo} COMBO!`, W * 0.5, 116, "900 14px 'Fredoka', 'Outfit', sans-serif", '#fde047', {
+      drawComicText(ctx, `${this.combo} COMBO!`, W * 0.5, hudY + 16, "900 14px 'Fredoka', 'Outfit', sans-serif", '#fde047', {
         strokeWidth: 3.4,
       });
     }

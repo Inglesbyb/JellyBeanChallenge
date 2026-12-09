@@ -539,6 +539,7 @@ export class SaveTheBean extends Game {
     // Handle Reset Button Hover / Click
     const mx = this.input.x;
     const my = this.input.y;
+    this.resetBtn.y = this.hudTop + 20;
     const resetDist = Math.hypot(mx - this.resetBtn.x, my - this.resetBtn.y);
     const hitReset = resetDist <= this.resetBtn.r;
 
@@ -1586,9 +1587,10 @@ export class SaveTheBean extends Game {
   }
 
   renderHUD(ctx, W) {
-    // 1. Weebl #000-Inked Level Panel safely below SAFE_TOP (`Y = 128..160`)
+    // 1. Weebl #000-Inked Level Panel safely below live DOM header HUD
+    const topY = this.hudTop + 4;
     ctx.save();
-    drawComicPanel(ctx, 16, 128, 174, 32, 12, '#0f172a', {
+    drawComicPanel(ctx, 16, topY, 174, 32, 12, '#0f172a', {
       lineWidth: 2.6,
       shadowDx: 0,
       shadowDy: 3,
@@ -1598,11 +1600,11 @@ export class SaveTheBean extends Game {
     ctx.font = "900 12px 'Fredoka', 'Outfit', sans-serif";
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
-    ctx.fillText(`LVL ${this.levelIdx + 1}: ${this.curLevel.name}`, 28, 144);
+    ctx.fillText(`LVL ${this.levelIdx + 1}: ${this.curLevel.name}`, 28, topY + 16);
 
     // 2. #000-Inked Ink Gauge Bar + Star Thresholds
     const inkX = 224;
-    const inkY = 134;
+    const inkY = topY + 10;
     const inkW = 148;
     const inkH = 20;
     const inkFraction = Math.max(0, 1 - this.inkUsed / this.maxInk);
@@ -1639,14 +1641,15 @@ export class SaveTheBean extends Game {
     ctx.textAlign = 'center';
     for (let i = 0; i < 3; i++) {
       ctx.fillStyle = i < stars ? '#facc15' : 'rgba(15, 23, 42, 0.25)';
-      ctx.fillText('★', inkX + 24 + i * 48, inkY - 8);
+      ctx.fillText('★', inkX + 24 + i * 48, inkY - 7);
     }
 
     ctx.font = "900 14px 'Fredoka', 'Outfit', sans-serif";
     ctx.textAlign = 'right';
     ctx.fillText('✏️', inkX - 6, inkY + 11);
 
-    // 3. #000-Bordered Comic Reset Button (`x: 410, y: 144`)
+    // 3. #000-Bordered Comic Reset Button (`x: 410, y: topY + 16`)
+    this.resetBtn.y = topY + 16;
     const btn = this.resetBtn;
     ctx.save();
     ctx.translate(btn.x, btn.y);

@@ -912,7 +912,7 @@ export class BeanHelix extends Game {
 
   /* ----------------------------------------------------------- PROGRESS HUD */
   renderProgressHUD(ctx, W, currentFloor) {
-    const hudY = Game.SAFE_TOP + 18;
+    const hudY = this.hudTop + 26;
     const progress = clamp(currentFloor / (this.totalFloors - 1), 0, 1);
 
     // Current Floor Large Indicator with crisp dark ink outline

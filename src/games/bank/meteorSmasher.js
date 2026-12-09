@@ -546,7 +546,7 @@ export class MeteorSmasher extends Game {
   _drawHudHeader(ctx) {
     const { W } = this;
     const shieldCol = this.shieldHp >= 2 ? '#22d3ee' : '#ef4444';
-    const pillY = Game.SAFE_TOP + 8;
+    const pillY = this.hudTop + 8;
 
     // Left Shield & Meteor Goal Comic Panel
     drawComicPanel(ctx, 14, pillY, 214, 34, 13, '#0f172a', {

@@ -1393,7 +1393,7 @@ export class SledSurfers extends Game {
 
   renderHUD(ctx, W) {
     ctx.save();
-    const barY = 94;
+    const barY = this.hudTop + 4;
     const ord = formatOrdinal(this.rank);
     const tier = this.getRaceIntensity();
     const totalRacers = (this.rivals?.length || 5) + 1;
@@ -1437,8 +1437,9 @@ export class SledSurfers extends Game {
     ctx.strokeText(`💰 ${this.coins}`, W - 28, barY + 21);
     ctx.fillText(`💰 ${this.coins}`, W - 28, barY + 21);
 
-    // 1b. Upper-Left Mario-Style CC Intensity Tier Pill (`16..126`, Y = 148)
-    drawToyBevelRect(ctx, 16, 148, 110, 38, 12, '#0f172a', {
+    // 1b. Upper-Left Mario-Style CC Intensity Tier Pill cleanly below top capsule
+    const subY = barY + 50;
+    drawToyBevelRect(ctx, 16, subY, 110, 38, 12, '#0f172a', {
       depth: 2.5,
       rimColor: tier.col,
       lineWidth: 2,
@@ -1447,12 +1448,12 @@ export class SledSurfers extends Game {
     ctx.fillStyle = tier.col;
     ctx.font = "900 14px 'Fredoka', 'Outfit', sans-serif";
     ctx.textAlign = 'center';
-    ctx.fillText(`${tier.cc} ${tier.tag}`, 71, 167);
+    ctx.fillText(`${tier.cc} ${tier.tag}`, 71, subY + 19);
 
-    // 1c. Upper-Right Mario Kart Big Placement Emblem (`W - 104 .. W - 16`, Y = 148)
+    // 1c. Upper-Right Mario Kart Big Placement Emblem (`W - 104 .. W - 16`)
     ctx.save();
     const popScale = 1 + (this.rankPopTimer > 0 ? Math.sin((this.rankPopTimer / 0.45) * Math.PI) * 0.22 : 0);
-    ctx.translate(W - 60, 171);
+    ctx.translate(W - 60, subY + 23);
     ctx.scale(popScale, popScale);
     drawToyBevelRect(ctx, -44, -23, 88, 46, 14, '#0f172a', {
       depth: 3,

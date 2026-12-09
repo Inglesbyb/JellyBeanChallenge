@@ -2263,17 +2263,19 @@ export class SubwaySurfers extends Game {
   }
 
   drawHUD(ctx, W, H) {
+    const hudY = this.hudTop + 4;
+
     // 1. Top-Left Distance & Multiplier Panel
-    drawComicPanel(ctx, 14, 104, 128, 36, 11, '#0f172a', {
+    drawComicPanel(ctx, 14, hudY, 128, 36, 11, '#0f172a', {
       lineWidth: 2.8,
       shadowDx: 2,
       shadowDy: 3,
     });
-    this.drawHudBadgeIcon(ctx, 'dist', 30, 122);
+    this.drawHudBadgeIcon(ctx, 'dist', 30, hudY + 18);
     const distLabel = this.scoreMultiplier > 1
       ? `${Math.floor(this.distance)}m ×${this.scoreMultiplier}`
       : `${Math.floor(this.distance)}m`;
-    drawComicText(ctx, distLabel, 86, 123, FONT_HUD_MD, '#38bdf8', { strokeWidth: 3.0 });
+    drawComicText(ctx, distLabel, 86, hudY + 19, FONT_HUD_MD, '#38bdf8', { strokeWidth: 3.0 });
 
     // 2. Top-Center "B E A N" Word Hunt Tiles
     const letters = ['B', 'E', 'A', 'N'];
@@ -2283,27 +2285,27 @@ export class SubwaySurfers extends Game {
       const ch = letters[i];
       const got = this.lettersCollected[ch];
       const lx = startX + i * 30;
-      drawComicPanel(ctx, lx, 107, tileW, 30, 8, got ? '#facc15' : '#1e293b', {
+      drawComicPanel(ctx, lx, hudY + 3, tileW, 30, 8, got ? '#facc15' : '#1e293b', {
         lineWidth: 2.4,
         shadowDx: 1.5,
         shadowDy: 2.5,
       });
-      drawComicText(ctx, ch, lx + tileW * 0.5, 122.5, FONT_HUD_MD, got ? '#ffffff' : '#64748b', {
+      drawComicText(ctx, ch, lx + tileW * 0.5, hudY + 18.5, FONT_HUD_MD, got ? '#ffffff' : '#64748b', {
         strokeWidth: got ? 3.2 : 2.0,
       });
     }
 
     // 3. Top-Right Gold Coin Panel
-    drawComicPanel(ctx, W - 116, 104, 102, 36, 11, '#0f172a', {
+    drawComicPanel(ctx, W - 116, hudY, 102, 36, 11, '#0f172a', {
       lineWidth: 2.8,
       shadowDx: 2,
       shadowDy: 3,
     });
-    drawGoldCoinBadge(ctx, W - 96, 122, 8.2, 2.0);
-    drawComicText(ctx, `${this.coins}`, W - 52, 123, FONT_HUD_LG, '#fde047', { strokeWidth: 3.2 });
+    drawGoldCoinBadge(ctx, W - 96, hudY + 18, 8.2, 2.0);
+    drawComicText(ctx, `${this.coins}`, W - 52, hudY + 19, FONT_HUD_LG, '#fde047', { strokeWidth: 3.2 });
 
-    // 4. Active Power-up Progress Pills (y = 148+)
-    let pillY = 148;
+    // 4. Active Power-up Progress Pills cleanly below top HUD cards
+    let pillY = hudY + 44;
 
     const drawTimerPill = (label, iconKind, col, timer, maxT) => {
       const pw = 144;

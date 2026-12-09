@@ -443,6 +443,15 @@ export class Motherload extends Game {
     let up = inp.key('arrowup', 'w');
     let down = inp.key('arrowdown', 's');
 
+    // Explicit tap on the on-screen ENTER SHOP button when docked near a surface station
+    if (this.stationPrompt && inp.pressed) {
+      const sr = this.getEnterShopRect();
+      if (inp.x >= sr.x && inp.x <= sr.x + sr.w && inp.y >= sr.y && inp.y <= sr.y + sr.h) {
+        this.openStation(this.stationPrompt.type);
+        return;
+      }
+    }
+
     // Touch / Mouse Drag Joystick
     if (!left && !right && !up && !down && inp.down) {
       const v = inp.vec ? inp.vec(50) : { x: 0, y: 0 };
@@ -767,6 +776,17 @@ export class Motherload extends Game {
     }
   }
 
+  getEnterShopRect() {
+    const w = 216;
+    const h = 40;
+    return {
+      x: Math.round(this.W / 2 - w / 2),
+      y: this.H - 178,
+      w,
+      h,
+    };
+  }
+
   /* ------------------------------------------------ Surface Stations Interaction */
   checkStationPrompts() {
     const p = this.pod;
@@ -793,11 +813,11 @@ export class Motherload extends Game {
       this.stationPrompt = { name: 'AUTOBUY 2000', type: 'junk', col: '#f72585', icon: '🛠️' };
     }
 
-    // Open station terminal if landed, or hovering in front of station with low vertical velocity
+    // Open station terminal on keyboard hotkey (E / Enter) or tapping the dedicated ENTER SHOP button
     if (this.stationPrompt) {
       const canDock = p.grounded || Math.abs(p.vy) < 140;
-      const wantsDock = this.input.key('e', 'enter', ' ') || (this.input.pressed && this.input.y < this.H * 0.75);
-      if (canDock && wantsDock) {
+      const wantsKeyDock = this.input.key('e', 'enter');
+      if (canDock && wantsKeyDock) {
         this.openStation(this.stationPrompt.type);
       }
     }
@@ -805,6 +825,10 @@ export class Motherload extends Game {
 
   openStation(type) {
     this.modal = type;
+    if (this.pod) {
+      this.pod.vx *= 0.2;
+      this.pod.vy = 0;
+    }
     this.sounds.welcome();
     this.haptics.medium();
   }
@@ -1401,28 +1425,28 @@ export class Motherload extends Game {
     ctx.fillStyle = stripG;
     ctx.fillRect(0, sy, COLS * TILE, 5);
 
-    // Docking Prompt Pill if landed at a station
+    // Docking Sign over station roof when pod is nearby
     if (this.stationPrompt && !this.modal) {
       const sp = this.stationPrompt;
       const px = this.pod.x;
       const py = sy - 85;
 
       ctx.save();
-      drawToyPill(ctx, px - 96, py, 192, 36, '#0f172a', {
+      drawToyPill(ctx, px - 92, py, 184, 32, '#0f172a', {
         rimColor: sp.col,
         lineWidth: 2.2,
         gloss: false,
       });
 
-      ctx.font = "700 12px 'Fredoka', 'Outfit', sans-serif";
+      ctx.font = "700 11.5px 'Fredoka', 'Outfit', sans-serif";
       ctx.textAlign = 'center';
       ctx.lineJoin = 'round';
       ctx.strokeStyle = '#0f172a';
       ctx.lineWidth = 3;
-      const label = `${sp.icon} ${sp.name} [E]`;
-      ctx.strokeText(label, px, py + 22);
+      const label = `${sp.icon} ${sp.name}`;
+      ctx.strokeText(label, px, py + 20);
       ctx.fillStyle = sp.col;
-      ctx.fillText(label, px, py + 22);
+      ctx.fillText(label, px, py + 20);
       ctx.restore();
     }
   }
@@ -1623,11 +1647,13 @@ export class Motherload extends Game {
     ctx.save();
     ctx.lineJoin = 'round';
 
-    // 1. TOP-LEFT: Compact Cash & Depth Toy Bevel Card
+    const hudY = this.hudTop + 4;
+
+    // 1. TOP-LEFT: Compact Cash & Depth Toy Bevel Card cleanly below live DOM header HUD
     const cardW = 126;
     const cardH = 44;
     const lx = 14;
-    const ly = 116;
+    const ly = hudY;
 
     drawToyBevelRect(ctx, lx, ly, cardW, cardH, 12, '#0f172a', {
       depth: 2.5,
@@ -1654,9 +1680,9 @@ export class Motherload extends Game {
     ctx.fillStyle = depthFt > 4000 ? '#ff0054' : '#4cc9f0';
     ctx.fillText(depthTxt, lx + 10, ly + 36);
 
-    // 2. TOP-RIGHT: Streamlined Mini Fuel, Hull & Cargo Gauges
+    // 2. TOP-RIGHT: Streamlined Mini Fuel, Hull & Cargo Gauges cleanly below live DOM header HUD
     const rx = W - 156 - 14;
-    const ry = 116;
+    const ry = hudY;
     const rW = 156;
     const rH = 46;
 
@@ -1725,8 +1751,9 @@ export class Motherload extends Game {
     );
 
     // 3. LOW FUEL / FULL CARGO URGENT ALERTS
+    const alertY = hudY + 52;
     if (p.fuel < maxFuel * 0.2 && p.fuel > 0) {
-      drawToyPill(ctx, W / 2 - 135, 168, 270, 24, '#f43f5e', {
+      drawToyPill(ctx, W / 2 - 135, alertY, 270, 24, '#f43f5e', {
         rimColor: toyRim('#f43f5e', 0.6),
         lineWidth: 1.5,
       });
@@ -1734,11 +1761,11 @@ export class Motherload extends Game {
       ctx.textAlign = 'center';
       ctx.strokeStyle = '#0f172a';
       ctx.lineWidth = 2.8;
-      ctx.strokeText('⚠️ LOW FUEL - RETURN TO SURFACE!', W / 2, 184);
+      ctx.strokeText('⚠️ LOW FUEL - RETURN TO SURFACE!', W / 2, alertY + 16);
       ctx.fillStyle = '#ffffff';
-      ctx.fillText('⚠️ LOW FUEL - RETURN TO SURFACE!', W / 2, 184);
+      ctx.fillText('⚠️ LOW FUEL - RETURN TO SURFACE!', W / 2, alertY + 16);
     } else if (cargoPct >= 1) {
-      drawToyPill(ctx, W / 2 - 140, 168, 280, 24, '#d97706', {
+      drawToyPill(ctx, W / 2 - 140, alertY, 280, 24, '#d97706', {
         rimColor: toyRim('#d97706', 0.6),
         lineWidth: 1.5,
       });
@@ -1746,9 +1773,32 @@ export class Motherload extends Game {
       ctx.textAlign = 'center';
       ctx.strokeStyle = '#0f172a';
       ctx.lineWidth = 2.8;
-      ctx.strokeText('📦 CARGO FULL - SELL AT MINERAL DEPOT!', W / 2, 184);
+      ctx.strokeText('📦 CARGO FULL - SELL AT MINERAL DEPOT!', W / 2, alertY + 16);
       ctx.fillStyle = '#ffffff';
-      ctx.fillText('📦 CARGO FULL - SELL AT MINERAL DEPOT!', W / 2, 184);
+      ctx.fillText('📦 CARGO FULL - SELL AT MINERAL DEPOT!', W / 2, alertY + 16);
+    }
+
+    // 3b. EXPLICIT ON-SCREEN "ENTER SHOP" BUTTON WHEN AT SURFACE STATION
+    if (this.stationPrompt && !this.modal) {
+      const sp = this.stationPrompt;
+      const sr = this.getEnterShopRect();
+      drawToyBevelRect(ctx, sr.x, sr.y, sr.w, sr.h, 14, sp.col, {
+        depth: 4,
+        rimColor: '#0f172a',
+        lineWidth: 2.2,
+        gloss: true,
+      });
+      ctx.font = "900 15px 'Fredoka', 'Outfit', sans-serif";
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.lineJoin = 'round';
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 3.6;
+      const btnText = `${sp.icon} ENTER SHOP`;
+      ctx.strokeText(btnText, sr.x + sr.w / 2, sr.y + sr.h / 2 + 1);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillText(btnText, sr.x + sr.w / 2, sr.y + sr.h / 2 + 1);
+      ctx.textBaseline = 'alphabetic';
     }
 
     // 4. BOTTOM QUICK-ITEMS HOTBAR (preserves exact hitbox bounds: barY = H - 128, barW = 340, h = 36)

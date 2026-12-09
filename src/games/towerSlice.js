@@ -1580,9 +1580,9 @@ export class TowerSlice extends Game {
       ctx.fillRect(0, H - 150, W, 150);
     }
 
-    // 1. Top-Left Simplified Spire Card (x=14, y=98, 212x50)
+    // 1. Top-Left Simplified Spire Card cleanly below live DOM header HUD
     const px = 14;
-    const py = 98;
+    const py = this.hudTop + 4;
     const pw = 212;
     const ph = 50;
     drawComicPanel(ctx, px, py, pw, ph, 12, '#0f172a', {
@@ -1626,11 +1626,11 @@ export class TowerSlice extends Game {
       strokeWidth: 3,
     });
 
-    // 2. Top-Right Simplified Tide Card tucked cleanly below #prestigeBadge (y=104)
+    // 2. Top-Right Simplified Tide Card cleanly below DOM header HUD
     const fw = 128;
     const fh = 38;
     const fx = W - fw - 14;
-    const fy = 104;
+    const fy = this.hudTop + 4;
     drawComicPanel(ctx, fx, fy, fw, fh, 11, floodDanger ? '#e11d48' : '#0f172a', {
       lineWidth: 2.8,
       shadowDx: 2.5,

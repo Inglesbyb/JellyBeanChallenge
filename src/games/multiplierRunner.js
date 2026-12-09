@@ -2659,9 +2659,9 @@ export class MultiplierRunner extends Game {
     const stageTotalDist = curBoss ? Math.max(1, curBoss.d - this.stageStartDist) : 2200;
     const stageProgress = clamp((this.dist - this.stageStartDist) / stageTotalDist, 0, 1);
 
-    // 1. Top-Left Progress Pill (x=14, y=98, w=216, h=48)
+    // 1. Top-Left Progress Pill cleanly below live DOM header HUD
     const px = 14;
-    const py = 98;
+    const py = this.hudTop + 4;
     const pw = 216;
     const ph = 48;
     drawComicPanel(ctx, px, py, pw, ph, 12, '#0f172a', {
@@ -2703,11 +2703,11 @@ export class MultiplierRunner extends Game {
       { align: 'right', strokeWidth: 2.8 },
     );
 
-    // 2. Top-Right Compact Army / Status Pill cleanly below #prestigeBadge
+    // 2. Top-Right Compact Army / Status Pill cleanly below live DOM header HUD
     const rw = 122;
     const rh = 36;
     const rx = W - rw - 14;
-    const ry = 104;
+    const ry = this.hudTop + 4;
     const statusFill = this.boostTimer > 0 ? '#059669' : this.slipTimer > 0 ? '#0284c7' : ready ? '#166534' : '#7f1d1d';
     const statusText = this.boostTimer > 0
       ? '⚡ NITRO!'

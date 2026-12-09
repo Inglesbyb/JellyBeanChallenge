@@ -2666,7 +2666,7 @@ export class AgeOfBeans extends Game {
    * ------------------------------------------------------------------------- */
   renderTopRadar(ctx) {
     const rx = 115;
-    const ry = 78;
+    const ry = this.hudTop + 4;
     const rw = 220;
     const rh = 26;
 
@@ -2704,11 +2704,12 @@ export class AgeOfBeans extends Game {
   }
 
   renderTopHud(ctx) {
+    const hudY = this.hudTop + 4;
     ctx.save();
     ctx.font = "700 13.5px 'Fredoka', 'Outfit', sans-serif";
 
-    // Gold Box at y = 98
-    drawToyBevelRect(ctx, 14, 98, 92, 26, 8, '#0f172a', {
+    // Gold Box cleanly below live DOM header HUD
+    drawToyBevelRect(ctx, 14, hudY, 92, 26, 8, '#0f172a', {
       depth: 2,
       rimColor: '#ffd166',
       lineWidth: 1.6,
@@ -2717,10 +2718,10 @@ export class AgeOfBeans extends Game {
 
     ctx.fillStyle = '#ffd166';
     ctx.textAlign = 'left';
-    ctx.fillText(`💰 ${Math.floor(this.playerGold)}`, 22, 115.5);
+    ctx.fillText(`💰 ${Math.floor(this.playerGold)}`, 22, hudY + 17.5);
 
-    // XP Box at y = 98
-    drawToyBevelRect(ctx, this.W - 108, 98, 94, 26, 8, '#0f172a', {
+    // XP Box cleanly below live DOM header HUD
+    drawToyBevelRect(ctx, this.W - 108, hudY, 94, 26, 8, '#0f172a', {
       depth: 2,
       rimColor: '#06d6a0',
       lineWidth: 1.6,
@@ -2729,7 +2730,7 @@ export class AgeOfBeans extends Game {
 
     ctx.fillStyle = '#06d6a0';
     ctx.textAlign = 'right';
-    ctx.fillText(`⭐ ${Math.floor(this.playerXp)}`, this.W - 20, 115.5);
+    ctx.fillText(`⭐ ${Math.floor(this.playerXp)}`, this.W - 20, hudY + 17.5);
 
     ctx.restore();
   }
@@ -2738,7 +2739,7 @@ export class AgeOfBeans extends Game {
     if (this.camX <= 40) return;
     ctx.save();
     const bx = 12;
-    const by = 135;
+    const by = this.hudTop + 36;
     const bw = 90;
     const bh = 34;
 

@@ -2319,7 +2319,7 @@ export class DeepFeeder extends Game {
 
       const ang = Math.atan2(dy, dx);
       const edgeX = clamp(ox + Math.cos(ang) * (W / 2 - margin), margin, W - margin);
-      const edgeY = clamp(oy + Math.sin(ang) * (H / 2 - margin), 192, H - 78);
+      const edgeY = clamp(oy + Math.sin(ang) * (H / 2 - margin), this.hudTop + 62, H - 78);
 
       const proximity = 1.0 - clamp((d - vr * 0.45) / (vr * 1.1), 0, 1);
       const pulse = 1.0 + Math.sin(this.time * (7 + proximity * 10)) * 0.16;
@@ -2354,8 +2354,10 @@ export class DeepFeeder extends Game {
     const depthM = Math.max(0, Math.round(p.y / 10));
     const zone = this.getDepthZone(p.y);
 
-    // 1. Top-Left Compact Evolution & Depth Comic Pill (`x=12, y=104, 240x48`) — clears CYCLE row above!
-    drawComicPanel(ctx, 12, 104, 240, 48, 12, '#0f172a', { lineWidth: 3, shadowDx: 2.5, shadowDy: 3.5 });
+    const hudY = this.hudTop + 4;
+
+    // 1. Top-Left Compact Evolution & Depth Comic Pill — cleanly below live DOM header HUD
+    drawComicPanel(ctx, 12, hudY, 240, 48, 12, '#0f172a', { lineWidth: 3, shadowDx: 2.5, shadowDy: 3.5 });
 
     const tierLabel = this.isMaxSize()
       ? 'APEX MEGALODON · MAX'
@@ -2364,7 +2366,7 @@ export class DeepFeeder extends Game {
       ctx,
       tierLabel,
       22,
-      119,
+      hudY + 15,
       "900 11.5px 'Fredoka', Outfit, sans-serif",
       this.isMaxSize() ? '#fde047' : '#4ade80',
       { align: 'left', strokeWidth: 2.8 }
@@ -2373,7 +2375,7 @@ export class DeepFeeder extends Game {
     // Inline evolution progress bar cleanly docked on right edge of card (`x=200..244`)
     if (!this.isMaxSize() && nextStage.s > curStage.s) {
       const evoFrac = clamp((p.size - curStage.s) / Math.max(1, nextStage.s - curStage.s), 0, 1);
-      const gx = 200, gy = 113, gw = 42, gh = 10;
+      const gx = 200, gy = hudY + 9, gw = 42, gh = 10;
       ctx.fillStyle = '#020617';
       ctx.strokeStyle = STYLE_TOKENS.ink;
       ctx.lineWidth = 2;
@@ -2391,15 +2393,15 @@ export class DeepFeeder extends Game {
       ctx,
       `${depthM}m · ${zone.name}`,
       22,
-      138,
+      hudY + 34,
       '800 10.5px Outfit, system-ui, sans-serif',
       zone.threatColor,
       { align: 'left', strokeWidth: 2.5 }
     );
 
-    // 2. Top-Right Compact Comic Sonar Disc + Depth Bar (`x=W-80, y=114, 68x68`) — clears ★ PRESTIGE badge!
+    // 2. Top-Right Compact Comic Sonar Disc + Depth Bar — cleanly below DOM header HUD
     const sx = W - 80;
-    const sy = 114;
+    const sy = hudY;
     drawComicPanel(ctx, sx, sy, 68, 68, 14, '#0f172a', { lineWidth: 3, shadowDx: 2.5, shadowDy: 3.5 });
 
     // Vertical 8-zone depth strip on left side of sonar pod
@@ -2521,18 +2523,19 @@ export class DeepFeeder extends Game {
       ctx.fill();
     }
 
-    // 4. Apex Megalodon Crown Banner OR Zone Transition Alert (`y = 190` — clear of Sonar!)
+    // 4. Apex Megalodon Crown Banner OR Zone Transition Alert (clear of Sonar & Top HUD!)
+    const alertY = hudY + 76;
     if (this.isMaxSize()) {
       const vSec = Math.max(0, Math.ceil(this.victoryTimer));
-      drawComicPanel(ctx, W / 2 - 140, 190, 280, 46, 12, '#facc15', { lineWidth: 3 });
-      drawComicText(ctx, '👑 APEX MEGALODON!', W / 2, 206, "900 13px 'Fredoka', Outfit, sans-serif", '#ffffff', { strokeWidth: 3.4 });
-      drawComicText(ctx, vSec > 0 ? `OCEAN DOMINATED · VICTORY IN ${vSec}s` : 'VICTORY!', W / 2, 223, '900 10px Outfit, sans-serif', '#fef9c3', { strokeWidth: 2.8 });
+      drawComicPanel(ctx, W / 2 - 140, alertY, 280, 46, 12, '#facc15', { lineWidth: 3 });
+      drawComicText(ctx, '👑 APEX MEGALODON!', W / 2, alertY + 16, "900 13px 'Fredoka', Outfit, sans-serif", '#ffffff', { strokeWidth: 3.4 });
+      drawComicText(ctx, vSec > 0 ? `OCEAN DOMINATED · VICTORY IN ${vSec}s` : 'VICTORY!', W / 2, alertY + 33, '900 10px Outfit, sans-serif', '#fef9c3', { strokeWidth: 2.8 });
     } else if (this.zoneAlert && this.zoneAlert.timer > 0) {
       ctx.save();
       ctx.globalAlpha = clamp(this.zoneAlert.timer / 0.7, 0, 1) * clamp((3.2 - this.zoneAlert.timer) / 0.45, 0, 1);
-      drawComicPanel(ctx, W / 2 - 144, 190, 288, 46, 12, '#0f172a', { lineWidth: 3 });
-      drawComicText(ctx, `ENTERING · ${this.zoneAlert.threat}`, W / 2, 205, '900 10px Outfit, sans-serif', this.zoneAlert.color, { strokeWidth: 2.8 });
-      drawComicText(ctx, this.zoneAlert.name.toUpperCase(), W / 2, 223, "900 13px 'Fredoka', Outfit, sans-serif", '#ffffff', { strokeWidth: 3.2 });
+      drawComicPanel(ctx, W / 2 - 144, alertY, 288, 46, 12, '#0f172a', { lineWidth: 3 });
+      drawComicText(ctx, `ENTERING · ${this.zoneAlert.threat}`, W / 2, alertY + 15, '900 10px Outfit, sans-serif', this.zoneAlert.color, { strokeWidth: 2.8 });
+      drawComicText(ctx, this.zoneAlert.name.toUpperCase(), W / 2, alertY + 33, "900 13px 'Fredoka', Outfit, sans-serif", '#ffffff', { strokeWidth: 3.2 });
       ctx.restore();
     }
   }

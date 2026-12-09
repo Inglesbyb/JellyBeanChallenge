@@ -1283,11 +1283,11 @@ export class PaperIo extends Game {
   /* ------------------------------------------------------------ Radar Minimap */
   renderMinimap(ctx) {
     ctx.save();
-    // Compact, sleek 3D Toy Radar in top-left below top reel timer
+    // Compact, sleek 3D Toy Radar in top-left cleanly below DOM #hud & timer bar
     const cardW = 90;
-    const cardH = 162;
+    const cardH = 152;
     const x = 12;
-    const y = 86;
+    const y = this.hudTop + 4;
 
     drawToyBevelRect(ctx, x, y, cardW, cardH, 12, '#0f172a', {
       depth: 2.5,
@@ -1376,11 +1376,11 @@ export class PaperIo extends Game {
   /* ------------------------------------------------------------ Top Scores Leaderboard & Live Kill Feed */
   renderTopScores(ctx) {
     ctx.save();
-    // 3D Toy Leaderboard card in top right below top timer bar
+    // 3D Toy Leaderboard card in top right cleanly below DOM #hud & timer bar
     const cardW = 152;
     const cardH = 208;
     const x = W - cardW - 12;
-    const y = 86;
+    const y = this.hudTop + 4;
 
     drawToyBevelRect(ctx, x, y, cardW, cardH, 12, '#0f172a', {
       depth: 2.5,
@@ -1473,11 +1473,11 @@ export class PaperIo extends Game {
     const myRank = this.rankings.findIndex((r) => r.isHuman) + 1;
     const myPct = this.rankings.find((r) => r.isHuman)?.pct || 0;
 
-    // Compact 3D Toy status strip below the radar minimap
+    // Compact 3D Toy status strip cleanly below the radar minimap
     const cardW = 104;
     const cardH = 68;
     const x = 12;
-    const y = 256;
+    const y = this.hudTop + 162;
 
     drawToyBevelRect(ctx, x, y, cardW, cardH, 10, '#0f172a', {
       depth: 2.5,

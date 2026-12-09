@@ -395,7 +395,7 @@ export class RhythmDash extends Game {
 
   _drawHud(ctx) {
     const { W } = this;
-    const pillY = Game.SAFE_TOP + 8;
+    const pillY = this.hudTop + 8;
     const fever = this.combo >= 8;
 
     // Left Combo Streak Panel

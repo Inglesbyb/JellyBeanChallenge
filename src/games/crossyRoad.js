@@ -1281,19 +1281,20 @@ export class CrossyRoad extends Game {
   }
 
   drawHUD(ctx, W, H) {
-    // 1. Top-Left Distance Card cleanly below CYCLE banner (y=104..140)
-    drawComicPanel(ctx, 14, 104, 102, 36, 11, '#0f172a', {
+    const hudY = this.hudTop + 4;
+    // 1. Top-Left Distance Card cleanly below live DOM header HUD
+    drawComicPanel(ctx, 14, hudY, 102, 36, 11, '#0f172a', {
       lineWidth: 2.8,
       shadowDx: 2,
       shadowDy: 3,
     });
-    drawComicText(ctx, `${this.maxDistance}m`, 65, 123, "900 15px 'Fredoka', 'Outfit', sans-serif", '#fde047', {
+    drawComicText(ctx, `${this.maxDistance}m`, 65, hudY + 19, "900 15px 'Fredoka', 'Outfit', sans-serif", '#fde047', {
       strokeWidth: 3.2,
     });
 
-    // 2. Top-Right Coin Pill cleanly below #prestigeBadge (y=108..142)
+    // 2. Top-Right Coin Pill cleanly below DOM header HUD
     const rx = W - 114;
-    const ry = 108;
+    const ry = hudY;
     drawComicPanel(ctx, rx, ry, 100, 34, 11, '#0f172a', {
       lineWidth: 2.8,
       shadowDx: 2,
@@ -1319,7 +1320,7 @@ export class CrossyRoad extends Game {
       const bw = 248;
       const bh = 30;
       const bx = (W - bw) / 2;
-      const by = 152;
+      const by = hudY + 44;
       drawComicPanel(ctx, bx, by, bw, bh, 12, pulse ? '#dc2626' : '#f59e0b', {
         lineWidth: 2.6,
         shadowDx: 2,

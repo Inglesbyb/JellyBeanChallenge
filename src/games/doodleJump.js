@@ -1458,9 +1458,9 @@ export class DoodleJump extends Game {
     const m = Math.round(this.maxAltitude);
     const zone = this.getActiveZone(m);
 
-    // 1. Top-Left Altitude & Zone Card (x=14, y=98, w=186, h=46)
+    // 1. Top-Left Altitude & Zone Card cleanly below live DOM header HUD
     const lx = 14;
-    const ly = 98;
+    const ly = this.hudTop + 4;
     const lw = 186;
     const lh = 46;
     drawComicPanel(ctx, lx, ly, lw, lh, 12, '#0f172a', {
@@ -1477,11 +1477,11 @@ export class DoodleJump extends Game {
       strokeWidth: 2.6,
     });
 
-    // 2. Top-Right Action/Powerup Pill cleanly below #prestigeBadge
+    // 2. Top-Right Action/Powerup Pill cleanly below live DOM header HUD
     const rw = 122;
     const rh = 36;
     const rx = W - rw - 14;
-    const ry = 104;
+    const ry = this.hudTop + 4;
     let statusFill = '#166534';
     let statusTxt = 'TAP TO SHOOT';
     let statusCol = '#4ade80';

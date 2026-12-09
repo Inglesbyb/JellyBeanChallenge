@@ -213,7 +213,7 @@ export class CitadelSiegeBoss extends Game {
 
     // Screen UI Hitboxes (`Bottom Y=620..800`: Single Streamlined Shop Row + Huge Forge Anvil Pit!)
     this.ui = {
-      backSling: { x: 18,  y: this.hasReelHud ? 138 : 78,  w: 112, h: 32 },
+      backSling: { x: 18,  y: this.hasReelHud ? this.hudTop + 44 : 78,  w: 112, h: 32 },
       // Single Unified Shop Row (`ROCK` | `STONE` | `ROOF/+`)
       buyRock:   { x: 14,  y: 621, w: 134, h: 38 },
       stone:     { x: 158, y: 621, w: 134, h: 38 },
@@ -503,6 +503,7 @@ export class CitadelSiegeBoss extends Game {
         }
       }
 
+      this.ui.backSling.y = this.hasReelHud ? this.hudTop + 44 : 78;
       if (!handled) {
         if (this.camX > 50 && this.inRect(ix, iy, this.ui.backSling)) {
           this.targetCamX = 0;
@@ -2888,8 +2889,9 @@ export class CitadelSiegeBoss extends Game {
     ctx.restore(); // End World Space
 
     // 3. Flying Unified Scrap Pickups (Crisp comic badges flying to top-right floating Scrap counter) & FX
-    const hudHeartY = this.hasReelHud ? 112 : 38;
-    const hudScrapY = this.hasReelHud ? 148 : 38;
+    const hudHeartY = this.hasReelHud ? this.hudTop + 18 : 38;
+    const hudScrapY = this.hasReelHud ? this.hudTop + 18 : 38;
+    this.ui.backSling.y = this.hasReelHud ? this.hudTop + 44 : 78;
     for (const fs of this.flyingScrap) {
       const x = fs.x + (380 - fs.x) * fs.t;
       const y = fs.y + (hudScrapY - fs.y) * fs.t;
@@ -2922,7 +2924,7 @@ export class CitadelSiegeBoss extends Game {
 
     if (this.shots.length > 0 && !this.shots[0].abilityUsed) {
       const tip = AMMO_META[this.shots[0].type].tip;
-      const tipY = this.hasReelHud ? 178 : 82;
+      const tipY = this.hasReelHud ? (this.camX > 50 ? this.hudTop + 82 : this.hudTop + 44) : 82;
       drawComicPanel(ctx, 100, tipY, 250, 26, 13, '#facc15', { lineWidth: 3, shadowDx: 2, shadowDy: 3 });
       drawComicText(ctx, tip, W / 2, tipY + 13, '900 11px Fredoka, sans-serif', '#ffffff', { strokeWidth: 3.2 });
     }

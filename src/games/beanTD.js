@@ -910,7 +910,8 @@ export class BeanTD extends Game {
     const my = this.input.y;
 
     // 1. Check Top Bar buttons (Start Wave / Fast Forward)
-    if (mx >= 310 && mx <= 430 && my >= 92 && my <= 126) {
+    const barTop = this.hudTop + 2;
+    if (mx >= 310 && mx <= 430 && my >= barTop && my <= barTop + 38) {
       if (!this.waveActive) {
         this.startNextWave();
       } else {
@@ -1683,9 +1684,11 @@ export class BeanTD extends Game {
 
   renderHeaderHUD(ctx, W) {
     ctx.save();
+    const barTop = this.hudTop + 2;
+    const textMid = barTop + 19;
 
-    // 1. Top HUD Bar (Sitting below Reel top header at y = 92)
-    drawToyBevelRect(ctx, 16, 92, W - 32, 38, 19, '#1e293b', {
+    // 1. Top HUD Bar (Cleanly below Reel top header & dynamic notch safe zone)
+    drawToyBevelRect(ctx, 16, barTop, W - 32, 38, 19, '#1e293b', {
       depth: 2.5,
       rimColor: '#334155',
       lineWidth: 1.8,
@@ -1700,19 +1703,19 @@ export class BeanTD extends Game {
 
     // Hearts / Lives
     ctx.textAlign = 'left';
-    ctx.strokeText(`❤️ ${this.lives}`, 30, 111);
+    ctx.strokeText(`❤️ ${this.lives}`, 30, textMid);
     ctx.fillStyle = '#fb7185';
-    ctx.fillText(`❤️ ${this.lives}`, 30, 111);
+    ctx.fillText(`❤️ ${this.lives}`, 30, textMid);
 
     // Cash / Gold
-    ctx.strokeText(`💰 $${this.cash}`, 110, 111);
+    ctx.strokeText(`💰 $${this.cash}`, 110, textMid);
     ctx.fillStyle = '#ffd166';
-    ctx.fillText(`💰 $${this.cash}`, 110, 111);
+    ctx.fillText(`💰 $${this.cash}`, 110, textMid);
 
     // Wave Counter
-    ctx.strokeText(`WAVE ${this.wave}/15`, 204, 111);
+    ctx.strokeText(`WAVE ${this.wave}/15`, 204, textMid);
     ctx.fillStyle = '#ffffff';
-    ctx.fillText(`WAVE ${this.wave}/15`, 204, 111);
+    ctx.fillText(`WAVE ${this.wave}/15`, 204, textMid);
 
     // Wave Start / Fast Forward Button
     const btnX = 310;
@@ -1720,7 +1723,7 @@ export class BeanTD extends Game {
     const isFast = this.speedMult === 2.0;
     const btnColor = !this.waveActive ? '#06d6a0' : isFast ? '#f72585' : '#4361ee';
 
-    drawToyBevelRect(ctx, btnX, 95, btnW, 30, 15, btnColor, {
+    drawToyBevelRect(ctx, btnX, barTop + 4, btnW, 30, 15, btnColor, {
       depth: 2.5,
       rimColor: toyRim(btnColor, 0.58),
       lineWidth: 1.8,
@@ -1731,9 +1734,9 @@ export class BeanTD extends Game {
     ctx.textAlign = 'center';
     const label = !this.waveActive ? '▶ START WAVE' : isFast ? '⏩ FAST 2X' : '▶ NORMAL 1X';
     ctx.lineWidth = 2.2;
-    ctx.strokeText(label, btnX + btnW / 2, 110);
+    ctx.strokeText(label, btnX + btnW / 2, textMid);
     ctx.fillStyle = '#ffffff';
-    ctx.fillText(label, btnX + btnW / 2, 110);
+    ctx.fillText(label, btnX + btnW / 2, textMid);
 
     ctx.restore();
   }

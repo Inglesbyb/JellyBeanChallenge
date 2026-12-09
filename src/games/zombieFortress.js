@@ -2107,29 +2107,31 @@ export class ZombieFortress extends Game {
 
   /* ------------------------------------------------------------- #000-Inked Top HUD & Boss Plate */
   drawTopHUD(ctx, W) {
-    // 1. Wave & Remaining Counter Card (Top Left, cleanly below CYCLE banner)
+    const hudY = this.hudTop + 4;
+
+    // 1. Wave & Remaining Counter Card cleanly below live DOM header HUD
     const remaining = this.zombies.length + this.waveEnemiesLeft;
-    drawComicPanel(ctx, 14, 104, 124, 36, 11, '#0f172a', {
+    drawComicPanel(ctx, 14, hudY, 124, 36, 11, '#0f172a', {
       lineWidth: 2.8,
       shadowDx: 2,
       shadowDy: 3,
     });
     const waveStr = this.waveActive ? `WAVE ${this.wave} · ${remaining}` : `WAVE ${this.wave}`;
-    drawComicText(ctx, waveStr, 76, 123, FONT_HUD_MD, '#fb7185', { strokeWidth: 3.0 });
+    drawComicText(ctx, waveStr, 76, hudY + 19, FONT_HUD_MD, '#fb7185', { strokeWidth: 3.0 });
 
-    // 2. Gold Counter Card (Top Right, cleanly below #prestigeBadge)
-    drawComicPanel(ctx, W - 122, 104, 108, 36, 11, '#0f172a', {
+    // 2. Gold Counter Card cleanly below live DOM header HUD
+    drawComicPanel(ctx, W - 122, hudY, 108, 36, 11, '#0f172a', {
       lineWidth: 2.8,
       shadowDx: 2,
       shadowDy: 3,
     });
-    drawGoldCoinBadge(ctx, W - 101, 122, 8.2, 2.0);
-    drawComicText(ctx, `${this.gold}`, W - 54, 123, FONT_HUD_LG, '#fde047', { strokeWidth: 3.2 });
+    drawGoldCoinBadge(ctx, W - 101, hudY + 18, 8.2, 2.0);
+    drawComicText(ctx, `${this.gold}`, W - 54, hudY + 19, FONT_HUD_LG, '#fde047', { strokeWidth: 3.2 });
 
-    // 3. Wave Progress / Break Countdown Pill (y = 148)
+    // 3. Wave Progress / Break Countdown Pill
     if (this.waveActive && this.waveTotalEnemies > 0) {
       const progress = clamp(1 - (remaining / this.waveTotalEnemies), 0, 1);
-      drawComicPanel(ctx, W / 2 - 82, 148, 164, 9, 5, '#0f172a', {
+      drawComicPanel(ctx, W / 2 - 82, hudY + 44, 164, 9, 5, '#0f172a', {
         lineWidth: 2.2,
         shadowDx: 0,
         shadowDy: 1.5,
@@ -2138,24 +2140,24 @@ export class ZombieFortress extends Game {
       if (158 * progress >= 5) {
         ctx.fillStyle = '#22d3ee';
         ctx.beginPath();
-        ctx.roundRect(W / 2 - 79, 150.5, 158 * progress, 4, 2);
+        ctx.roundRect(W / 2 - 79, hudY + 46.5, 158 * progress, 4, 2);
         ctx.fill();
       }
     } else if (!this.waveActive) {
-      drawComicPanel(ctx, W / 2 - 92, 145, 184, 22, 10, '#f59e0b', {
+      drawComicPanel(ctx, W / 2 - 92, hudY + 41, 184, 22, 10, '#f59e0b', {
         lineWidth: 2.4,
         shadowDx: 1.5,
         shadowDy: 2,
       });
       const msg = `NEXT WAVE IN ${Math.max(0, Math.ceil(this.waveBreakTimer))}s`;
-      drawComicText(ctx, msg, W / 2, 156, FONT_HUD_SM, '#ffffff', { strokeWidth: 2.8 });
+      drawComicText(ctx, msg, W / 2, hudY + 52, FONT_HUD_SM, '#ffffff', { strokeWidth: 2.8 });
     }
 
     // 4. Dedicated Active Titan Boss Banner
     const boss = this.zombies.find((z) => z.kind === 'titan');
     if (boss) {
       const bx = W / 2 - 110;
-      const by = 164;
+      const by = hudY + 62;
       const bw = 220;
       const bh = 22;
       drawComicPanel(ctx, bx, by, bw, bh, 9, '#450a0a', {

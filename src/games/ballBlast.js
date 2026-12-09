@@ -1080,7 +1080,7 @@ export class BallBlast extends Game {
 
   renderHeaderHUD(ctx, W) {
     ctx.save();
-    const barY = 94;
+    const barY = this.hudTop + 4;
 
     drawToyPill(ctx, 14, barY, W - 28, 36, '#1e293b', {
       rimColor: '#334155',

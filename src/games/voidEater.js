@@ -1450,13 +1450,13 @@ export class VoidEater extends Game {
     this.drawRadar(ctx, W, H);
     this.drawBoostButton(ctx, W, H);
 
-    // 7. Cosmic Singularity Invulnerability Crown Ribbon (Cleanly clear of top HUD!)
+    // 7. Cosmic Singularity Invulnerability Crown Ribbon (Cleanly clear of top HUD & radar!)
     if (this.isMaxSize()) {
       ctx.save();
       const bannerW = 288;
       const bannerH = 34;
       const bannerX = W / 2 - bannerW / 2;
-      const bannerY = 144;
+      const bannerY = this.hudTop + 46;
       drawComicPanel(ctx, bannerX, bannerY, bannerW, bannerH, 12, '#fde047', { lineWidth: 2.8, shadowDy: 3 });
       const bannerTxt = this.victoryTimer > 0
         ? `👑 VICTORY IN ${Math.max(1, Math.ceil(this.victoryTimer))}s · TAP!`
@@ -1481,7 +1481,7 @@ export class VoidEater extends Game {
     const pad = 12;
     const size = 66;
     const rx = W - size - pad;
-    const ry = 98;
+    const ry = this.hudTop + 4;
 
     ctx.save();
     drawComicPanel(ctx, rx, ry, size, size, 11, '#2563eb', { lineWidth: 3, shadowDx: 2, shadowDy: 3.5, glossTop: false });
@@ -1601,7 +1601,7 @@ export class VoidEater extends Game {
     const pillW = 248;
     const pillH = 34;
     const px = 12;
-    const py = 98;
+    const py = this.hudTop + 4;
     drawComicPanel(ctx, px, py, pillW, pillH, 16, '#ffffff', { lineWidth: 3, shadowDx: 2, shadowDy: 3.5, glossTop: false });
 
     // Emerald-to-Gold Tier Progress Bar
@@ -1665,12 +1665,13 @@ export class VoidEater extends Game {
       const sx = ox + (rv.x - h.x) * sc;
       const sy = oy + (rv.y - h.y) * sc;
       const m = 24;
-      if (sx > m && sx < W - m && sy > 136 && sy < H - 80) continue;
+      const topSafe = this.hudTop + 44;
+      if (sx > m && sx < W - m && sy > topSafe && sy < H - 80) continue;
       const worldDist = Math.hypot(rv.x - h.x, rv.y - h.y);
       if (worldDist > 2600) continue;
 
       const px = clamp(sx, m, W - m);
-      const py = clamp(sy, 144, H - 86);
+      const py = clamp(sy, this.hudTop + 52, H - 86);
       const ang = Math.atan2(sy - py, sx - px);
       const isThreat = rv.r > h.r + 10;
       const isPrey = h.r >= rv.r + 2;

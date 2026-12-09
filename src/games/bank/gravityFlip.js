@@ -1168,7 +1168,7 @@ export class GravityFlip extends Game {
     const elapsed = this._elapsedSeconds();
     const curSec = TRACK_SECTORS[this.unlockedSectors - 1];
     const phaseCfg = this._getPhaseConfig();
-    const topBarY = Game.SAFE_TOP + 6;
+    const topBarY = this.hudTop + 6;
 
     // Left Pill: Current Prestige + Unlocked Track Sector Name + Segmented 8-Sector Bar
     const leftW = 248;
