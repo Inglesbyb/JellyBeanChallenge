@@ -4391,6 +4391,66 @@ body {
 
 .comic-title-col {
   min-width: 0;
+  flex: 1 1 auto;
+}
+
+.comic-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.42em;
+  flex-shrink: 0;
+}
+
+.comic-voice-btn {
+  appearance: none;
+  border: 2.5px solid #000000;
+  border-radius: 999px;
+  padding: 0.34em 0.72em;
+  font-family: 'Fredoka', 'Outfit', sans-serif;
+  font-size: 0.68em;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  background: linear-gradient(180deg, #38bdf8 0%, #0284c7 100%);
+  color: #ffffff;
+  text-shadow: 0 1.5px 0 rgba(0, 0, 0, 0.75);
+  box-shadow: 0 2.5px 0 #000000;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: transform 0.1s ease, background 0.15s ease;
+}
+
+.comic-voice-btn:active {
+  transform: translateY(1.5px);
+  box-shadow: 0 1px 0 #000000;
+}
+
+.comic-voice-btn.is-speaking {
+  background: linear-gradient(180deg, #4ade80 0%, #16a34a 100%);
+  color: #052e16;
+  text-shadow: none;
+  animation: comicVoicePulse 0.85s ease-in-out infinite alternate;
+}
+
+.comic-voice-btn.is-blocked {
+  background: linear-gradient(180deg, #fde047 0%, #f59e0b 100%);
+  color: #451a03;
+  text-shadow: none;
+  animation: comicVoicePulse 0.85s ease-in-out infinite alternate;
+}
+
+.comic-voice-btn.is-muted {
+  background: rgba(255, 255, 255, 0.14);
+  color: #cbd5e1;
+  text-shadow: none;
+}
+
+.comic-voice-btn.hidden {
+  display: none;
+}
+
+@keyframes comicVoicePulse {
+  from { transform: scale(1); }
+  to { transform: scale(1.06); }
 }
 
 .comic-modal-title {

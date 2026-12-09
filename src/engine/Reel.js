@@ -79,6 +79,14 @@ export class Reel {
     this.worldMapScene = new WorldMapScene($('#worldMapCanvas'));
     this.summaryScene = new SummaryScene($('#summaryCanvas'));
     this.storyComic = new StoryComicDeck({
+      onMuteSync: () => {
+        const vol = sounds.volume ?? 0.8;
+        if (vol > 0.01) store.updateSettings({ sfxVolume: vol });
+        const volEl = $('#settingVolume');
+        const volVal = $('#settingVolumeVal');
+        if (volEl) volEl.value = String(Math.round(vol * 100));
+        if (volVal) volVal.textContent = `${Math.round(vol * 100)}%`;
+      },
       onComplete: ({ completed, scope }) => {
         const returnToComics = this._returnToComicsAfterComic;
         this._returnToComicsAfterComic = false;
@@ -2317,6 +2325,7 @@ export class Reel {
   }
 
   closeHowTo({ skipSound = false } = {}) {
+    this.storyComic?._stopPanelVoice?.();
     $('#howToModal')?.classList.add('hidden');
     if (!skipSound) sounds.whoosh();
   }

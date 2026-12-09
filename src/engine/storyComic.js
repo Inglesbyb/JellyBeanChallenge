@@ -1,5 +1,6 @@
 // Panel-by-panel Weebl Story, How-To-Play & Ending Epilogue Comic Deck (readable 100% muted, explicit BACK/NEXT progression).
 import { sounds } from '../audio.js';
+import { bgm } from '../bgm.js';
 import { haptics } from '../haptics.js';
 
 export const COMIC_COLLECTIBLES = [
@@ -152,6 +153,7 @@ export const STORY_PANELS = [
     id: 1,
     section: 'story',
     art: '/assets/story/panel_01.jpg',
+    voice: '/assets/story/voices/story_01.mp3',
     cue: 'sunny',
     shake: false,
     caption: 'MEANWHILE ON SUNBURST PLAZA…',
@@ -173,6 +175,7 @@ export const STORY_PANELS = [
     id: 2,
     section: 'story',
     art: '/assets/story/panel_02.jpg',
+    voice: '/assets/story/voices/story_02.mp3',
     cue: 'ambush',
     shake: true,
     caption: 'THEN ALL OF A SUDDEN THIS HEAVY KID COME OUT OF NOWHERE…',
@@ -197,6 +200,7 @@ export const STORY_PANELS = [
     id: 3,
     section: 'story',
     art: '/assets/story/panel_03.jpg',
+    voice: '/assets/story/voices/story_03.mp3',
     cue: 'punch',
     shake: true,
     caption: 'KING JELLY SWINGS BACK!!',
@@ -220,6 +224,7 @@ export const STORY_PANELS = [
     id: 4,
     section: 'story',
     art: '/assets/story/panel_04.jpg',
+    voice: '/assets/story/voices/story_04.mp3',
     cue: 'escape',
     shake: false,
     caption: 'LORD BRIM BLASTS OFF INTO THE PORTAL…',
@@ -253,6 +258,7 @@ export const STORY_PANELS = [
     id: 5,
     section: 'howto',
     art: '/assets/story/panel_05.jpg',
+    voice: '/assets/story/voices/howto_01.mp3',
     cue: 'briefing',
     shake: false,
     caption: 'HOW TO PLAY · SURVIVE 60s TO KEEP IT IN YER RUN',
@@ -285,6 +291,7 @@ export const STORY_PANELS = [
     id: 6,
     section: 'howto',
     art: '/assets/story/panel_06.jpg',
+    voice: '/assets/story/voices/howto_02.mp3',
     cue: 'finale',
     shake: false,
     caption: "STORM WORLD 1 & SMASH LORD BRIM'S KEN!",
@@ -320,6 +327,7 @@ export const ENDING_PANELS = [
     id: 1,
     section: 'ending',
     art: '/assets/story/ending_01.jpg',
+    voice: '/assets/story/voices/ending_01.mp3',
     cue: 'finale',
     shake: true,
     caption: "MEANWHILE, IN THE RUINS OF LORD BRIM'S CITADEL…",
@@ -341,6 +349,7 @@ export const ENDING_PANELS = [
     id: 2,
     section: 'ending',
     art: '/assets/story/ending_02.jpg',
+    voice: '/assets/story/voices/ending_02.mp3',
     cue: 'sunny',
     shake: false,
     caption: 'QUEEN BEAN RESCUED! REUNITED AT LAST…',
@@ -371,6 +380,7 @@ export const ENDING_PANELS = [
     id: 3,
     section: 'ending',
     art: '/assets/story/ending_03.jpg',
+    voice: '/assets/story/voices/ending_03.mp3',
     cue: 'ambush',
     shake: false,
     caption: 'WAIT A SECOND — WHY IS HE STILL LAUGHING?!',
@@ -395,6 +405,7 @@ export const ENDING_PANELS = [
     id: 4,
     section: 'ending',
     art: '/assets/story/ending_04.jpg',
+    voice: '/assets/story/voices/ending_04.mp3',
     cue: 'punch',
     shake: true,
     caption: 'WAIT A SECOND!!',
@@ -417,6 +428,7 @@ export const ENDING_PANELS = [
     id: 5,
     section: 'ending',
     art: '/assets/story/ending_05.jpg',
+    voice: '/assets/story/voices/ending_05.mp3',
     cue: 'escape',
     shake: false,
     caption: 'TO BE CONTINUED IN WORLD 2!!',
@@ -451,6 +463,7 @@ export const PUB_CALL_PANELS = [
     id: 1,
     section: 'pub_call',
     art: '/assets/story/pub_call_01.jpg',
+    voice: '/assets/story/voices/pub_call.mp3',
     cue: 'ambush',
     shake: true,
     caption: "KING JELLY BEAN TRYING TO BLEND IT LIKE HE'S NOT GETTING ABUSE…",
@@ -487,6 +500,7 @@ export const QUEEN_40TH_PANELS = [
     id: 1,
     section: 'queen_40th',
     art: '/assets/story/queen_40th_01.jpg',
+    voice: '/assets/story/voices/queen_40th.mp3',
     cue: 'sunny',
     shake: false,
     caption: 'KING JELLY REGRETTING TAKING HIS BIRD FOR LIP FILLERS…',
@@ -521,6 +535,7 @@ export const KLARNA_PIZZA_PANELS = [
     id: 1,
     section: 'klarna_pizza',
     art: '/assets/story/klarna_pizza_01.jpg',
+    voice: '/assets/story/voices/klarna_pizza.mp3',
     cue: 'sunny',
     shake: false,
     caption: "LACK OF GOLD IN THE KINGDOM, KING JELLY IS GETTING A DOMINO'S ON KLARNA",
@@ -535,6 +550,7 @@ export const ASBO_PREP_PANELS = [
     id: 1,
     section: 'asbo_prep',
     art: '/assets/story/asbo_prep_01.jpg',
+    voice: '/assets/story/voices/asbo_prep.mp3',
     cue: 'sunny',
     shake: false,
     caption: 'KING JELLY IS HYPING HIMSELF UP TO WALK PAST THE LOCAL TEENAGERS WHO HANG OUT OUTSIDE THE SHOP',
@@ -559,6 +575,7 @@ export const KARATE_PICKUP_PANELS = [
     id: 1,
     section: 'karate_pickup',
     art: '/assets/story/karate_pickup_01.jpg',
+    voice: '/assets/story/voices/karate_pickup.mp3',
     cue: 'punch',
     shake: true,
     caption: 'PICKING HIS LAD UP FROM KARATE',
@@ -601,6 +618,7 @@ export const BREAKUP_CALL_PANELS = [
     id: 1,
     section: 'breakup_call',
     art: '/assets/story/breakup_call_01.jpg',
+    voice: '/assets/story/voices/breakup_call.mp3',
     cue: 'ambush',
     shake: false,
     caption: "3AM IN KING JELLY'S BEDROOM…",
@@ -626,6 +644,7 @@ export const PARIS_HOLIDAY_PANELS = [
     id: 1,
     section: 'paris_holiday',
     art: '/assets/story/paris_holiday_01.jpg',
+    voice: '/assets/story/voices/paris_holiday.mp3',
     cue: 'sunny',
     shake: false,
     caption: 'KING JELLY IS TRYING HIS LUCK WHILE ON HOLIDAY',
@@ -641,6 +660,7 @@ export const LIES_FISH_PANELS = [
     id: 1,
     section: 'lies_fish',
     art: '/assets/story/lies_fish_01.jpg',
+    voice: '/assets/story/voices/lies_fish.mp3',
     cue: 'ambush',
     shake: false,
     caption: 'KING JELLY OUT FOR A 3AM WALK TO CLEAR HIS HEAD…',
@@ -666,6 +686,7 @@ export const DAVID_HASSELGOTH_PANELS = [
     id: 1,
     section: 'david_hasselgoth',
     art: '/assets/story/david_hasselgoth_01.jpg',
+    voice: '/assets/story/voices/david_hasselgoth.mp3',
     cue: 'sunny',
     shake: false,
     caption: 'KING JELLY HAS GONE TO BULLY EMOS AT THE BEACH',
@@ -710,12 +731,16 @@ function getPanelsForScope(scope) {
 }
 
 export class StoryComicDeck {
-  constructor({ onComplete } = {}) {
+  constructor({ onComplete, onMuteSync } = {}) {
     this.onComplete = onComplete;
+    this.onMuteSync = onMuteSync;
     this.scope = 'story'; // 'story' (1..6) | 'howto' (5..6) | 'ending' (1..5) | bonus scopes in BONUS_PANELS_BY_SCOPE
     this.index = 0;
     this.lockUntilComplete = false;
     this._bound = false;
+    this._voiceTimer = null;
+    this._voiceBlocked = false;
+    this._voiceState = 'idle'; // 'idle' | 'speaking' | 'blocked'
     this.el = {};
   }
 
@@ -729,6 +754,7 @@ export class StoryComicDeck {
       eyebrow: $('#comicEyebrow'),
       tabStory: $('#btnComicTabStory'),
       tabHowTo: $('#btnComicTabHowTo'),
+      btnVoice: $('#btnComicVoice'),
       btnClose: $('#btnHowToClose'),
       progress: $('#comicProgressBar'),
       stage: $('#comicStage'),
@@ -744,6 +770,9 @@ export class StoryComicDeck {
 
     this.el.btnNext.onclick = () => this.next();
     if (this.el.btnBack) this.el.btnBack.onclick = () => this.prev();
+    if (this.el.btnVoice) {
+      this.el.btnVoice.onclick = () => this.replayVoice({ forceUnmute: true });
+    }
     if (this.el.btnClose) {
       this.el.btnClose.onclick = () => {
         if (!this.lockUntilComplete) this.close({ completed: false });
@@ -765,6 +794,9 @@ export class StoryComicDeck {
         sx = e.clientX;
         sy = e.clientY;
         tracking = true;
+        if (this._voiceBlocked && !this._isVoiceMuted()) {
+          this.replayVoice({ immediate: true });
+        }
       });
       window.addEventListener('pointerup', (e) => {
         if (!tracking) return;
@@ -832,11 +864,12 @@ export class StoryComicDeck {
     this.el.card?.classList.toggle('is-locked', this.lockUntilComplete);
     this.el.card?.classList.toggle('is-ending', this.scope === 'ending');
     this.el.card?.classList.toggle('is-bonus', this._isBonusScope());
-    this.render({ playCue: false });
+    this.render({ playCue: false, playVoice: true });
   }
 
   close({ completed = false } = {}) {
     this._bindDOM();
+    this._stopPanelVoice();
     this.el.modal?.classList.add('hidden');
     this.el.card?.classList.remove('is-ending', 'is-bonus');
     if (typeof this.onComplete === 'function') {
@@ -861,15 +894,16 @@ export class StoryComicDeck {
     this.el.card?.classList.toggle('is-bonus', this._isBonusScope());
     sounds.pop();
     haptics.light();
-    this.render({ playCue: true });
+    this.render({ playCue: true, playVoice: true });
   }
 
   next() {
     if (this.index < this._maxIndex()) {
       this.index += 1;
       haptics.light();
-      this.render({ playCue: true });
+      this.render({ playCue: true, playVoice: true });
     } else {
+      this._stopPanelVoice();
       sounds.up();
       haptics.success();
       this.close({ completed: true });
@@ -881,7 +915,7 @@ export class StoryComicDeck {
       this.index -= 1;
       sounds.pop();
       haptics.light();
-      this.render({ playCue: false });
+      this.render({ playCue: false, playVoice: true });
     }
   }
 
@@ -892,13 +926,111 @@ export class StoryComicDeck {
       return true;
     }
     if (!this.lockUntilComplete) {
+      this._stopPanelVoice();
       sounds.whoosh();
       this.close({ completed: false });
     }
     return true;
   }
 
-  _playPanelCue(cue) {
+  _isVoiceMuted() {
+    return Boolean(sounds.muted || (sounds.volume ?? 0.8) <= 0.01);
+  }
+
+  _updateVoiceBtn() {
+    const btn = this.el.btnVoice;
+    if (!btn) return;
+    const panel = this._panels()[this.index];
+    if (!panel?.voice) {
+      btn.classList.add('hidden');
+      return;
+    }
+    btn.classList.remove('hidden', 'is-speaking', 'is-blocked', 'is-muted');
+    if (this._isVoiceMuted()) {
+      btn.classList.add('is-muted');
+      btn.textContent = '🔇 MUTED';
+    } else if (this._voiceState === 'speaking') {
+      btn.classList.add('is-speaking');
+      btn.textContent = '🔊 SPEAKING…';
+    } else if (this._voiceState === 'blocked') {
+      btn.classList.add('is-blocked');
+      btn.textContent = '🔊 PLAY VOICE';
+    } else {
+      btn.textContent = '🔊 REPLAY';
+    }
+  }
+
+  _stopPanelVoice() {
+    if (this._voiceTimer) {
+      clearTimeout(this._voiceTimer);
+      this._voiceTimer = null;
+    }
+    this._voiceBlocked = false;
+    this._voiceState = 'idle';
+    sounds.stopVoice?.({ notify: false });
+    bgm.setDucked(false);
+    this._updateVoiceBtn();
+  }
+
+  replayVoice({ forceUnmute = false, immediate = false } = {}) {
+    if (!this.isOpen()) return;
+    if (forceUnmute && this._isVoiceMuted()) {
+      sounds.setMuted(false);
+      bgm.setMuted(false);
+      if ((sounds.volume ?? 0.8) <= 0.01) sounds.setVolume(0.8);
+      this.onMuteSync?.();
+    }
+    const panel = this._panels()[this.index];
+    if (!panel?.voice) return;
+    this._startPanelVoice(panel.voice, immediate ? 0 : 40);
+  }
+
+  _startPanelVoice(voiceUrl, delayMs = 150) {
+    this._stopPanelVoice();
+    if (!voiceUrl) {
+      this._updateVoiceBtn();
+      return;
+    }
+    if (this._isVoiceMuted()) {
+      this._updateVoiceBtn();
+      return;
+    }
+    const kick = () => {
+      this._voiceTimer = null;
+      if (!this.isOpen() || this._isVoiceMuted()) return;
+      bgm.setDucked(true);
+      sounds.playVoice?.(voiceUrl, {
+        onStart: () => {
+          this._voiceBlocked = false;
+          this._voiceState = 'speaking';
+          this._updateVoiceBtn();
+        },
+        onEnd: () => {
+          this._voiceBlocked = false;
+          this._voiceState = 'idle';
+          bgm.setDucked(false);
+          this._updateVoiceBtn();
+        },
+        onBlocked: () => {
+          this._voiceBlocked = true;
+          this._voiceState = 'blocked';
+          bgm.setDucked(false);
+          this._updateVoiceBtn();
+        },
+      });
+    };
+    if (delayMs > 0) {
+      this._voiceTimer = setTimeout(kick, delayMs);
+    } else {
+      kick();
+    }
+  }
+
+  _playPanelCue(cue, hasVoice = false) {
+    if (hasVoice && !this._isVoiceMuted()) {
+      if (cue === 'punch') sounds.hit();
+      return;
+    }
     switch (cue) {
       case 'sunny':
         sounds.welcome();
@@ -924,7 +1056,7 @@ export class StoryComicDeck {
     }
   }
 
-  render({ playCue = false } = {}) {
+  render({ playCue = false, playVoice = false } = {}) {
     this._bindDOM();
     const panels = this._panels();
     const panel = panels[this.index] || panels[0];
@@ -1053,6 +1185,11 @@ export class StoryComicDeck {
       this.el.btnNext.classList.toggle('finish', isLast);
     }
 
-    if (playCue) this._playPanelCue(panel.cue);
+    if (playCue) this._playPanelCue(panel.cue, Boolean(panel.voice));
+    if (playVoice && panel.voice) {
+      this._startPanelVoice(panel.voice, playCue ? 130 : 180);
+    } else {
+      this._stopPanelVoice();
+    }
   }
 }

@@ -7,6 +7,8 @@ class SoundEngine {
     this.noiseBuf = null;
     this.muted = false;
     this.volume = 0.8;
+    this.voiceAudio = null;
+    this._onVoiceStop = null;
     this._lastPlayed = new Map();
     try { this.muted = localStorage.getItem('gr_muted') === '1'; } catch { /* ignore */ }
   }
@@ -47,6 +49,9 @@ class SoundEngine {
   }
 
   suspend() {
+    if (this.voiceAudio) {
+      this.stopVoice();
+    }
     if (this.ctx && this.ctx.state === 'running') {
       this.ctx.suspend().catch(() => {});
     }
@@ -63,6 +68,11 @@ class SoundEngine {
     if (this.master && !this.muted) {
       this.master.gain.setValueAtTime(this.volume, this.ctx ? this.ctx.currentTime : 0);
     }
+    if (this.volume <= 0.01) {
+      this.stopVoice();
+    } else if (this.voiceAudio && !this.muted) {
+      this.voiceAudio.volume = Math.max(0, Math.min(1, 0.96 * this.volume));
+    }
   }
 
   setMuted(m) {
@@ -70,7 +80,71 @@ class SoundEngine {
     if (this.master) {
       this.master.gain.setValueAtTime(this.muted ? 0 : this.volume, this.ctx ? this.ctx.currentTime : 0);
     }
+    if (this.muted) {
+      this.stopVoice();
+    }
     try { localStorage.setItem('gr_muted', this.muted ? '1' : '0'); } catch { /* ignore */ }
+  }
+
+  playVoice(url, { volume = 0.96, onStart, onEnd, onBlocked } = {}) {
+    this.stopVoice({ notify: false });
+    if (this.muted || this.volume <= 0.01 || !url || typeof Audio === 'undefined') {
+      onEnd?.();
+      return false;
+    }
+    try {
+      const audio = new Audio(url);
+      audio.volume = Math.max(0, Math.min(1, volume * this.volume));
+      audio.preload = 'auto';
+      this.voiceAudio = audio;
+      this._onVoiceStop = onEnd || null;
+      let finished = false;
+      const finish = () => {
+        if (finished) return;
+        finished = true;
+        if (this.voiceAudio === audio) {
+          this.voiceAudio = null;
+          this._onVoiceStop = null;
+        }
+        onEnd?.();
+      };
+      audio.addEventListener('ended', finish, { once: true });
+      audio.addEventListener('error', finish, { once: true });
+      const res = audio.play();
+      if (res && typeof res.then === 'function') {
+        res.then(() => {
+          if (!finished && this.voiceAudio === audio) onStart?.();
+        }).catch(() => {
+          if (finished) return;
+          finished = true;
+          if (this.voiceAudio === audio) {
+            this.voiceAudio = null;
+            this._onVoiceStop = null;
+          }
+          onBlocked?.();
+        });
+      } else {
+        onStart?.();
+      }
+      return true;
+    } catch {
+      onBlocked?.();
+      return false;
+    }
+  }
+
+  stopVoice({ notify = true } = {}) {
+    const audio = this.voiceAudio;
+    const cb = this._onVoiceStop;
+    this.voiceAudio = null;
+    this._onVoiceStop = null;
+    if (audio) {
+      try {
+        audio.pause();
+        audio.currentTime = 0;
+      } catch { /* ignore */ }
+    }
+    if (notify && typeof cb === 'function') cb();
   }
 
   _canPlay(key, minGapMs = 28) {
