@@ -17,7 +17,8 @@ This document is the **official standard** for creating, styling, scaling, and i
 4. [Bounded Per-Game Difficulty Slopes (`meta.scaling`)](#4-bounded-per-game-difficulty-slopes-metascaling)
 5. [Visual & Layout Standards](#5-visual--layout-standards)
 6. [Input, Audio & FX Standards](#6-input-audio--fx-standards)
-7. [Adding a New Game in 3 Minutes](#7-adding-a-new-game-in-3-minutes)
+7. [Story Comic & Character Voice Architecture](#7-story-comic--character-voice-architecture)
+8. [Adding a New Game in 3 Minutes](#8-adding-a-new-game-in-3-minutes)
 
 ---
 
@@ -135,7 +136,27 @@ All games render to a portrait canvas sized **450 × 800** (scaled with DPR up t
 
 ---
 
-## 7. Adding a New Game in 3 Minutes
+## 7. Story Comic & Character Voice Architecture
+
+All comic presentations (`STORY_PANELS`, `ENDING_PANELS`, and collectable bonus panels) share [`StoryComicDeck`](file:///C:/Users/Eggwi/.gemini/antigravity-ide/scratch/game-reels/src/engine/storyComic.js) and remain **100% readable muted**, while adding optional character voiceovers strictly for the core storyline comics:
+
+### Scope Rule (Story Comics Only)
+* **Voiced Story Panels (`11` clips):** Intro Story + Arcade Guide (`STORY_PANELS` panels `1–6`: `story_01..04.mp3`, `howto_01..02.mp3`) and the Citadel Finale Epilogue (`ENDING_PANELS` panels `1–5`: `ending_01..05.mp3`) declare explicit `voice` tracks featuring **King Jelly Bean**, **Lord Brim**, and **Queen Bean** (see [`HERO_CHARACTER_SSOT.md`](file:///C:/Users/Eggwi/.gemini/antigravity-ide/scratch/game-reels/HERO_CHARACTER_SSOT.md#4-canonical-character-voice-identities--story-scope)).
+* **Unvoiced Bonus Collectables:** Unlockable Bonus Still comics (`#02`–`#06`, `#08`–`#11` in `BONUS_PANELS_BY_SCOPE`) **must omit `voice`**. When `!panel.voice`, `StoryComicDeck` automatically hides `#btnComicVoice` and plays standard procedural SFX cues only.
+
+### Audio Spec, Controls & Lifecycle
+* **Asset Format:** Mastered `24 kHz` mono `.mp3` (`~80 kbps`), normalized to `-15 LUFS` (`loudnorm=I=-15:TP=-1.5:LRA=9`) under `public/assets/story/voices/`.
+* **Engine Integration ([`src/audio.js`](file:///C:/Users/Eggwi/.gemini/antigravity-ide/scratch/game-reels/src/audio.js)):** `sounds.playVoice(url, { volume, onStart, onEnd, onBlocked })` and `sounds.stopVoice()` scale output by `sounds.volume`, immediately stop on panel advance/back/close (`StoryComicDeck.close()`, `Reel.closeHowTo()`), mute toggle, `volume <= 0.01`, or `sounds.suspend()` on app backgrounding.
+* **Music Ducking & SFX Separation:** Active dialogue ducks background music via `bgm.setDucked(true/false)` and suppresses overlapping celebratory/warning stings in `_playPanelCue()` (keeping only sharp `hit` impact on `punch` panels).
+* **Header Pill (`#btnComicVoice` in [`index.html`](file:///C:/Users/Eggwi/.gemini/antigravity-ide/scratch/game-reels/index.html) & [`src/style.css`](file:///C:/Users/Eggwi/.gemini/antigravity-ide/scratch/game-reels/src/style.css)):** Sits alongside `#btnHowToClose` inside `.comic-head-actions` and reflects live playback state:
+  * `🔊 SPEAKING…` (`.is-speaking` pulse while playing)
+  * `🔊 REPLAY` (idle / tap to replay immediately)
+  * `🔊 PLAY VOICE` (`.is-blocked` golden prompt when browser/WebView autoplay blocks before interaction; also unlocked on first `#comicStage` tap)
+  * `🔇 MUTED` (`.is-muted` when `sounds.muted` or `sounds.volume <= 0.01`; tapping unmutes, restores `80%` SFX volume, syncs `#settingVolume` / `#settingVolumeVal` via `onMuteSync`, and starts the clip)
+
+---
+
+## 8. Adding a New Game in 3 Minutes
 
 1. **Copy the Template:** Copy [`src/games/_template.js`](file:///C:/Users/Eggwi/.gemini/antigravity-ide/scratch/game-reels/src/games/_template.js) to `src/games/myGame.js`.
 2. **Fill `static meta`:** Set `id`, `title`, `icon`, `hint`, `isPrestige`, `parScore60s`, `cue`, `prestigeCue`, and your tailored `scaling` parameters.

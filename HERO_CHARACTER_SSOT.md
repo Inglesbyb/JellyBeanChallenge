@@ -67,3 +67,17 @@ drawHeroCharacter(ctx, x, y, size, {
 ## 3. Headless & SSR Contract Guarantee (`verify-game-contract.mjs`)
 - `isHero3DSupported()` verifies real WebGL availability (`gl.getParameter`), safely rejecting Node SSR `mockCanvas2d` inside [verify-game-contract.mjs](file:///C:/Users/Eggwi/.gemini/antigravity-ide/scratch/game-reels/scripts/verify-game-contract.mjs).
 - Whenever WebGL is absent, `drawHeroCharacter()` returns `false` and draws the matching `drawWeeblCelBean()` silhouette cleanly.
+
+---
+
+## 4. Canonical Character Voice Identities & Story Scope
+
+Story cutscenes in [`storyComic.js`](file:///C:/Users/Eggwi/.gemini/antigravity-ide/scratch/game-reels/src/engine/storyComic.js) pair comic visuals with advert-matched character performances for the core campaign narrative:
+
+| Character | Role Key | Canonical Voice Identity | Story Appearances (`voice` Clips) |
+| :--- | :--- | :--- | :--- |
+| **King Jelly Bean** | `hero` | Cheeky Liverpool / Scouse protagonist (`voice_660ai391apyv`), fast witty banter & dramatic heroic callouts | `story_01`, `story_03`, `story_04`, `howto_01`, `howto_02`, `ending_01`, `ending_02`, `ending_04`, `ending_05` |
+| **Lord Brim** | `brim` | Deep mocking cloaked antagonist (`voice_gwgsxht025n1`), gravelly taunts & reverberating villain laugh | `story_02`, `story_04`, `ending_03` |
+| **Queen Bean** | `queen` | Deadpan Scouse counterpoint (`voice_mh3hiqczk2g9`), sharp comedic delivery | `ending_02`, `ending_05` |
+
+> **Scope Guardrail:** Character voices apply **exclusively** to Story Comics (`STORY_PANELS` `1–6` and `ENDING_PANELS` `1–5`). Unlockable Bonus Still comics (`BONUS_PANELS_BY_SCOPE` Issues `#02`–`#06` and `#08`–`#11`) remain silent/SFX-only without `#btnComicVoice` (see Section 7 of [`GAME_PLAYBOOK.md`](file:///C:/Users/Eggwi/.gemini/antigravity-ide/scratch/game-reels/GAME_PLAYBOOK.md#7-story-comic--character-voice-architecture)).
