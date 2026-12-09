@@ -9,6 +9,7 @@ import { monetization } from './monetization.js';
 import { PlazaScene, WorldMapScene, SummaryScene } from './worldMap.js';
 import { StoryComicDeck, COMIC_COLLECTIBLES } from './storyComic.js';
 import { Input } from './input.js';
+import { Game } from './Game.js';
 import {
   GAMES,
   GAME_BY_ID,
